@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>30秒育成！抽選三種競技バトル | みんなの遊び場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="room-bridge.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    background:radial-gradient(1000px 560px at 50% -10%,#8a4a2b 0%,#4a2c1c 55%,#2b1a10 100%);color:#f5efe0}
+  header{padding:18px 20px 6px;text-align:center}
+  h1{font-family:"M PLUS Rounded 1c",sans-serif;font-size:clamp(25px,5vw,42px);margin:0;letter-spacing:.05em}
+  .lead{opacity:.88;margin:6px 0 0;line-height:1.7;font-size:14px}
+  main{max-width:1180px;margin:0 auto;padding:16px}
+  .card{background:rgba(255,252,240,.97);color:#33241a;border-radius:18px;padding:22px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  .hidden{display:none!important}
+  button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22px;cursor:pointer;background:#e4572e;color:#fff;
+    box-shadow:0 4px 0 #b03a1a;transition:transform .1s}
+  button:hover{transform:translateY(-1px)} button:active{transform:translateY(2px);box-shadow:none}
+  button.sub{background:#2e7d5b;box-shadow:0 4px 0 #1c4d38}
+  button.ghost{background:#e8e2d0;color:#33241a;box-shadow:0 4px 0 #c9c0a4}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  input,select{font:inherit;padding:11px 14px;border:2px solid #d8d0ba;border-radius:12px;background:#fff;color:#33241a}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:980px;margin:24px auto}
+  .choice{text-align:center;padding:28px 20px}
+  .choice .icon{font-size:52px}.choice h2{margin:10px 0 6px}.choice p{opacity:.75;line-height:1.7;font-size:14px;min-height:72px}
+  .small{font-size:13px;opacity:.75;line-height:1.7}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1}
+  a.back{color:#f5efe0;opacity:.8;font-size:13px}
+  /* ホスト */
+  #hostView{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+  @media(max-width:820px){#hostView{grid-template-columns:1fr}}
+  #qrBox{display:flex;justify-content:center;margin:10px 0}
+  #qrBox img,#qrBox canvas{border-radius:10px}
+  .roomCode{font-family:"M PLUS Rounded 1c",sans-serif;font-size:34px;letter-spacing:.25em;text-align:center;margin:4px 0}
+  #playerList{list-style:none;margin:10px 0;padding:0}
+  #playerList li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#f3eedb;margin-bottom:6px;font-weight:700}
+  .dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.15)}
+  .score{margin-left:auto;font-family:"M PLUS Rounded 1c",sans-serif}
+  #stageWrap{position:relative}
+  #stage{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.35);background:#7a4a2b}
+  #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    background:rgba(35,18,8,.62);border-radius:18px;color:#fff;padding:20px}
+  #overlay .big{font-family:"M PLUS Rounded 1c",sans-serif;font-size:clamp(28px,6vw,56px);margin:0}
+  #overlay ol{text-align:left;font-size:20px;line-height:1.9;font-weight:700}
+  #timerBar{height:12px;background:rgba(255,255,255,.25);border-radius:999px;overflow:hidden;margin:0 0 10px}
+  #timerFill{height:100%;width:100%;background:linear-gradient(90deg,#ffc53d,#e4572e);transition:width .2s linear}
+  label.check{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;margin:10px 0}
+  /* スマホ／ソロ操作画面 */
+  #guestView{max-width:560px;margin:0 auto;text-align:center}
+  #phaseBanner{background:#33241a;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+  #phaseName{font-family:"M PLUS Rounded 1c",sans-serif;font-size:24px}
+  #phaseTimer{font-family:"M PLUS Rounded 1c",sans-serif;font-size:20px;color:#ffc53d;margin-left:10px}
+  #standings{text-align:left;margin:10px 0}
+  #standings .srow{display:flex;gap:8px;align-items:center;background:#f3eedb;border-radius:10px;padding:6px 10px;margin-bottom:5px;font-weight:700;font-size:14px}
+  #standings .srow.me{outline:3px solid #e4572e}
+  #standings .pts{margin-left:auto;font-family:"M PLUS Rounded 1c",sans-serif}
+  .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  .chip{background:#33241a;color:#fff;border-radius:999px;padding:7px 14px;font-weight:900;font-size:14px}
+  .drawList{font-family:"M PLUS Rounded 1c",sans-serif;font-size:26px;line-height:2}
+  .statbar{display:flex;align-items:center;gap:8px;margin:7px 0;font-weight:700;font-size:14px}
+  .statbar .lab{width:96px;text-align:left}
+  .statbar .bar{flex:1;height:16px;background:#e8e2d0;border-radius:999px;overflow:hidden}
+  .statbar .fill{height:100%;border-radius:999px;transition:width .35s}
+  .statbar .val{width:38px;font-family:"M PLUS Rounded 1c",sans-serif;font-size:18px}
+  .trainGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}
+  @media(max-width:480px){.trainGrid{grid-template-columns:1fr}}
+  .trainBtn{border-radius:18px;padding:16px 8px;font-size:17px;line-height:1.45}
+  .trainBtn .ticon{display:block;font-size:38px}
+  .trainBtn small{display:block;font-size:12px;opacity:.9;font-weight:500}
+  #trainPow{background:#d63c2a;box-shadow:0 5px 0 #9c2718}
+  #trainSpd{background:#2e6fd6;box-shadow:0 5px 0 #1d4c96}
+  #trainTec{background:#1f9d63;box-shadow:0 5px 0 #146b42}
+  #trainLog{min-height:30px;font-weight:900;font-size:17px;color:#b03a1a}
+  /* タイミングゲージ（育成・角度） */
+  .gauge{position:relative;height:44px;background:#e8e2d0;border:3px solid #d8c9a3;border-radius:14px;overflow:hidden;margin:12px 0}
+  .gauge .zone{position:absolute;top:0;bottom:0}
+  .gauge .zoneOk{background:rgba(255,197,61,.45)}
+  .gauge .zoneGood{background:rgba(255,140,40,.55)}
+  .gauge .zonePerfect{background:rgba(214,60,42,.75)}
+  .gauge .marker{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#33241a;border-radius:3px;box-shadow:0 0 0 2px #fff}
+  #trainStopBtn{width:100%;font-size:24px;padding:18px}
+  .bigArea{position:relative;border-radius:20px;background:linear-gradient(180deg,#fdf6e3,#f0e2c4);border:3px solid #d8c9a3;
+    min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;overflow:hidden;padding:18px}
+  .bigArea .huge{font-size:88px;line-height:1.1}
+  .bigArea .count{font-family:"M PLUS Rounded 1c",sans-serif;font-size:40px}
+  .bigArea:active{filter:brightness(.97)}
+  #tileStack{font-size:54px;letter-spacing:2px;line-height:1.15;transition:transform .06s}
+  #crackBar{width:80%;height:14px;background:#e0d3ae;border-radius:999px;overflow:hidden}
+  #crackFill{height:100%;width:0;background:#d63c2a;transition:width .08s}
+  .swipeArrows{font-size:52px;line-height:1.2}
+  /* 障害物・幅跳びのトラック */
+  .track{position:relative;height:190px;border-radius:20px;overflow:hidden;border:3px solid #d8c9a3;
+    background:linear-gradient(180deg,#a8d8f0 0 55%,#c96f4a 55% 100%);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+  #hurdleZone{position:absolute;top:55%;bottom:0;background:rgba(255,197,61,.55);border-left:3px dashed #b8860b;border-right:3px dashed #b8860b}
+  #runnerEl{position:absolute;left:9%;bottom:16px;font-size:62px;transition:bottom .18s}
+  #runnerEl.jump{bottom:86px}
+  #runnerEl.crash{transform:rotate(38deg)}
+  #hurdleEl{position:absolute;bottom:14px;font-size:52px;transform:translateX(-50%)}
+  .judge{min-height:34px;font-family:"M PLUS Rounded 1c",sans-serif;font-size:25px;color:#b03a1a;margin:8px 0 2px}
+  .bigBtn{width:100%;font-size:24px;padding:18px;margin-top:10px}
+  #goalBar{height:16px;background:#e8e2d0;border-radius:999px;overflow:hidden;margin:10px 0 4px}
+  #goalFill{height:100%;width:0;background:linear-gradient(90deg,#2e6fd6,#1f9d63);transition:width .15s linear}
+  #ljRunner{position:absolute;bottom:22px;font-size:58px;transform:translateX(-50%)}
+  #ljBoard{position:absolute;top:55%;bottom:0;width:14px;background:#fff;border-left:3px solid #d63c2a;border-right:3px solid #d63c2a;transform:translateX(-50%)}
+  #ljSand{position:absolute;top:55%;bottom:0;right:0;background:rgba(240,220,170,.9)}
+  /* ハンマー投げ */
+  #hammerCircle{position:relative;width:min(72vw,300px);aspect-ratio:1;margin:10px auto;border-radius:50%;
+    background:radial-gradient(circle,#fdf6e3 0 62%,#e8dcc0 63% 100%);border:4px solid #d8c9a3;
+    touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+  #hammerTarget{position:absolute;left:50%;top:-6px;transform:translateX(-50%);font-size:36px}
+  #hammerNeedle{position:absolute;left:50%;top:50%;width:6px;height:46%;margin-left:-3px;background:#d63c2a;border-radius:3px;
+    transform-origin:50% 100%}
+  #hammerHead{position:absolute;left:50%;top:2%;transform:translateX(-50%);font-size:40px}
+  #hammerCenter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:44px}
+  table.result{width:100%;border-collapse:collapse;margin:12px 0;font-weight:700}
+  table.result td,table.result th{padding:8px 6px;border-bottom:1px solid #e0d3ae;text-align:left}
+  table.result td.num{text-align:right;font-family:"M PLUS Rounded 1c",sans-serif}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#33241a;color:#fff;
+    padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;font-weight:700;z-index:9;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+<style id="portal-theme">
+    /* ===== ポータル共通テーマ（index.html と統一） ===== */
+    :root{
+      --portal-bg:#0c1f1a; --portal-bg2:#123129; --portal-ink:#f7f2e3;
+      --portal-muted:rgba(247,242,227,.86); --portal-amber:#ffb02e;
+      --game-accent:#9a5ae4; --game-accent2:#51239e;
+      --bg:transparent; --surface:#fffdf4; --surface-2:#f0ead8;
+      --ink:#21332b; --ink-soft:#43564c; --line:#e3dbc4;
+      --accent:#9a5ae4; --accent-ink:#ffffff;
+      --radius:22px; --shadow:0 24px 60px rgba(0,0,0,.38);
+      --palette-bg:rgba(255,253,244,.93); --palette-border:rgba(33,51,43,.14);
+      --palette-fg:#21332b; --palette-dim:#6b7a70;
+      --card-bg:#fffdf4; --card-fg:#21332b; --card-dim:#5c6b62;
+      --input-border:rgba(33,51,43,.22);
+    }
+    body{
+      background:
+        radial-gradient(900px 520px at 85% -10%,rgba(255,176,46,.20),transparent 60%),
+        radial-gradient(800px 560px at -10% 20%,rgba(47,191,143,.18),transparent 60%),
+        linear-gradient(180deg,var(--portal-bg2),var(--portal-bg) 55%) !important;
+      color:var(--portal-ink);
+      font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+    }
+    ::selection{background:var(--portal-amber);color:#2b1608}
+    :focus-visible{outline:3px solid var(--portal-amber);outline-offset:3px}
+
+    /* 小さなメニューボタン（押して開く） */
+    .portal-menu{position:fixed;top:10px;left:10px;z-index:60;transition:opacity .45s ease}
+    .portal-menu>summary{list-style:none;cursor:pointer;width:40px;height:40px;border-radius:50%;
+      display:grid;place-items:center;background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      box-shadow:0 10px 26px rgba(0,0,0,.38);border:2px solid rgba(255,255,255,.35);
+      transition:transform .15s;-webkit-tap-highlight-color:transparent}
+    .portal-menu>summary::-webkit-details-marker{display:none}
+    .portal-menu>summary:hover{transform:translateY(-1px) scale(1.04)}
+    .portal-menu>summary svg{width:19px;height:19px}
+    .portal-menu.portal-dim{opacity:.28}
+    .portal-menu:hover,.portal-menu[open]{opacity:1}
+    .portal-menu[open]>summary{background:#21332b}
+    .portal-panel{position:absolute;top:56px;left:0;width:min(284px,86vw);
+      background:#fffdf4;color:#21332b;border-radius:20px;padding:16px;
+      box-shadow:0 24px 60px rgba(0,0,0,.42)}
+    .portal-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+    .portal-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+      background:linear-gradient(135deg,var(--game-accent),var(--game-accent2))}
+    .portal-mark svg{width:21px;height:21px}
+    .portal-panel-head b{display:block;line-height:1.35;font-size:15px}
+    .portal-panel-head span{display:block;font-size:12px;color:#5c6b62;line-height:1.4}
+    .portal-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+      font:inherit;font-weight:900;font-size:14.5px;text-align:left;cursor:pointer;text-decoration:none;
+      border:0;border-radius:999px;padding:12px 18px;margin-top:8px;color:#21332b;background:#f0ead8;
+      box-shadow:none;transition:transform .12s}
+    .portal-item:hover{transform:translateY(-1px)}
+    .portal-item.main{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;
+      box-shadow:0 8px 22px rgba(255,107,74,.32)}
+    .portal-item[aria-pressed="true"]{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));color:#fff}
+    .portal-note{font-size:12px;color:#5c6b62;line-height:1.6;margin:11px 2px 0}
+
+    /* 見出し・カード・ボタン・入力の統一 */
+    header.top{padding-left:58px;min-height:46px;align-content:center}
+    body > header{padding-inline:64px}
+    header.top h1, body > header h1{
+      font-family:inherit;font-weight:900;letter-spacing:.01em;color:var(--portal-ink)}
+    header.top p, body > header .lead{color:var(--portal-muted)}
+    .seal{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      border-radius:999px;padding:6px 14px;transform:none}
+    .card{background:#fffdf4;color:#21332b;border:0;border-radius:22px;
+      box-shadow:0 18px 44px rgba(0,0,0,.30)}
+    .card h2,.card h3,.howto h3,.step h3,.choice h2{color:#21332b}
+    .card p,.card li,.card label,.card .small,.card .hint,.card .empty-note,
+    .card .invite-sub,.card .field,.card .check{color:#3d5046;opacity:1}
+    .small{opacity:1}
+    input::placeholder,textarea::placeholder{color:#71837a;opacity:1}
+    .ghost{color:#21332b}
+    .portal-note{color:#43564c}
+    /* 白・クリーム地の上の文字は必ず濃く（同化防止） */
+    .status-bar,.conn-pill,.stage-card,.qr-card,.howto .step{color:#21332b}
+    #statusText{color:#21332b;font-weight:900}
+    #statusSub,.stage-msg p{color:#43564c}
+    .stage-msg .big,.question-text,.stage-head{color:#21332b}
+    .player-chip{color:#21332b}
+    .conn-pill{font-weight:900}
+    .tile.t2{color:#241a00}
+    .seal{color:#ffffff}
+    .stat,.stat small,#log li{color:#21332b}
+    .stat small{color:#43564c}
+    #toast{background:#21332b;color:#f7f2e3}
+    .actions button:disabled{color:rgba(247,242,227,.7);opacity:.6}
+    select,.pad button,#reset{background:#fffdf4;color:#21332b}
+    .portal-fold-toggle{width:100%;font:inherit;font-weight:900;font-size:13.5px;cursor:pointer;
+      border:0;border-radius:999px;padding:10px 16px;margin:0 0 10px;color:#21332b;background:#f0ead8}
+    .portal-fold-body.portal-folded{display:none}
+    .btn{border-radius:999px;transition:transform .15s,box-shadow .15s}
+    .btn:hover{transform:translateY(-1px)}
+    .btn.primary, .primary{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      border-color:transparent;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.28)}
+    button.sub{background:linear-gradient(135deg,#2fbf8f,#12705f);box-shadow:0 4px 0 #0c4a3e}
+    button{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+    input,select,textarea{border-radius:14px}
+    input:focus,select:focus,textarea:focus{outline:3px solid rgba(255,176,46,.65);outline-offset:1px}
+
+    /* メイク10・マインメイズの統一 */
+    :root{--panel:#fffdf4;--sub:#43564c;--sel:#21332b;--selt:#fffdf4;
+      --op:var(--game-accent);--opt:#ffffff;--ok:#6cc58f;--bad:#f08a78;
+      --fg:#f7f2e3;--muted:rgba(247,242,227,.86);--btn:#f0ead8}
+    main > .top h1, body > h1{color:var(--portal-ink);padding-left:58px}
+    body > h1{font-size:26px;font-weight:900;margin-top:8px}
+    .intro p, main > .lead{color:var(--portal-muted)}
+    .target, #msg{color:var(--portal-ink)}
+    #msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
+    .seg{border-color:rgba(247,242,227,.45)}
+    .seg button{color:var(--portal-ink)}
+    .seg button[aria-pressed="true"]{background:var(--portal-amber);color:#2b1608}
+    .acts button{color:var(--portal-ink);border-color:rgba(247,242,227,.45)}
+    .acts .next{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;border-color:transparent}
+    .go{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;border-color:transparent}
+    .bar, .help{color:var(--portal-muted)}
+    .bar b{color:var(--portal-ink)}
+    select, #reset, .pad button{color:#21332b}
+    #digbtn,#flagbtn,#scanbtn{color:#21332b !important;background:#f0ead8 !important;
+      border:0 !important;border-radius:999px !important}
+    .mine-actions{display:flex;gap:8px;width:min(96vw,460px);flex:none}
+    .mine-actions button{flex:1;width:auto !important;height:46px !important;padding:0 4px}
+
+    /* お絵描き画面の統一 */
+    #palette{border-radius:22px;border:1px solid var(--palette-border);
+      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      box-shadow:0 18px 44px rgba(0,0,0,.28)}
+    .qr-card{border-radius:24px}
+    #copyBtn,#joinBtn{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      color:#fff;border-radius:999px;font-weight:900}
+
+    /* PCではゲーム画面を大きく（ホスト画面優先） */
+    @media(min-width:1024px){
+      .wrap{max-width:min(1580px,100% - 28px);padding:14px 6px 26px}
+      main{max-width:min(1580px,100% - 28px)}
+      header.top{margin-bottom:10px}
+      header.top h1{font-size:30px}
+      .layout{grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+      .room-grid{grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+      .board-frame{width:min(100%,calc(100vh - 150px));margin-inline:auto}
+      .table{min-height:calc(100vh - 150px)}
+      .stage-body{min-height:calc(100vh - 230px)}
+      #hostView{grid-template-columns:280px minmax(0,1fr);gap:14px}
+      #hostView > div:last-child{width:min(100%,calc((100vh - 170px) * 1.6));margin-inline:auto}
+      body:has(#hostView:not(.hidden)) > header{padding-top:8px;padding-bottom:0}
+      body:has(#hostView:not(.hidden)) > header .lead{display:none}
+      body:has(#hostView:not(.hidden)) > header h1{font-size:27px}
+      body:has(#roomView:not([hidden])) header.top p{display:none}
+    }
+
+
+    /* 1画面に収める（ページ全体はスクロールさせない） */
+    html,body{height:100%}
+    body{overflow:hidden}
+    .wrap{height:100dvh;display:flex;flex-direction:column;padding:10px 14px 12px;overflow:hidden}
+    header.top{flex:none;margin-bottom:8px}
+    .layout,.room-grid{flex:1;min-height:0;align-items:stretch}
+    .controls,.side,aside{max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .board-area{min-height:0;display:flex;flex-direction:column;align-items:center}
+    .board-frame{width:min(100%,calc(100dvh - 150px));margin-inline:auto}
+    .table{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .stage-body{min-height:0}
+    #lobbyView{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+    #roomView:not([hidden]){flex:1;min-height:0;display:flex}
+    #roomView .room-grid{flex:1;min-width:0}
+    body > header{flex:none;padding-top:10px;padding-bottom:2px}
+    body > header h1{font-size:30px}
+    body > main{flex:1;min-height:0;width:100%;padding:8px 14px 12px;overflow:hidden}
+    body:has(> main){display:flex;flex-direction:column;height:100dvh}
+    #hostView{height:100%;min-height:0;align-items:stretch}
+    #hostView > .card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    #hostView > div:last-child{width:min(100%,calc((100dvh - 150px) * 1.6));margin-inline:auto;align-self:start}
+    #lobbyView.choices,#guestView{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+    @media(max-width:920px){
+      .layout,.room-grid{grid-template-rows:minmax(0,auto) minmax(0,1fr)}
+      .board-frame{width:min(100%,calc(100dvh - 330px))}
+      .table{height:auto;max-height:calc(100dvh - 300px)}
+      #hostView{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(0,1fr)}
+      #hostView > div:last-child{order:-1;width:min(100%,calc((100dvh - 360px) * 1.6))}
+    }
+    @media(max-height:820px){
+      header.top p, body > header .lead{display:none}
+      header.top h1{font-size:24px}
+      body > header h1{font-size:24px}
+      .board-frame{width:min(100%,calc(100dvh - 104px))}
+      #hostView > div:last-child{width:min(100%,calc((100dvh - 104px) * 1.6))}
+    }
+
+
+    /* スマホ用レイアウト（PCと切り替え） */
+    @media(max-width:640px){
+      .wrap{padding:8px 10px 10px}
+      header.top{padding-left:54px;min-height:44px}
+      header.top h1{font-size:21px}
+      body > header{padding:8px 12px 0 62px;text-align:left}
+      body > header h1{font-size:22px}
+      body > main{padding:6px 10px 10px}
+      .card{border-radius:18px}
+      input,select,textarea{font-size:16px;min-height:46px}
+      button,.btn{min-height:44px}
+      .layout,.room-grid{gap:10px}
+      .board-frame{width:min(100%,calc(100dvh - 320px))}
+      .status-bar{padding:9px 12px;margin-bottom:9px;gap:8px}
+      .lobby-grid{grid-template-columns:1fr;gap:12px}
+      .stage-head{padding:12px 14px 8px}
+      .stage-body{padding:4px 12px 14px}
+      .choices{grid-template-columns:1fr;gap:10px;margin:8px auto}
+      .choice{padding:16px 14px}
+      .choice .icon{font-size:36px}
+      .choice p{min-height:0}
+      #guestView{padding:16px 14px}
+      #hostView{gap:10px}
+      #hostView > div:last-child{width:min(100%,calc((100dvh - 440px) * 1.6))}
+      .portal-menu{top:8px;left:8px}
+      .portal-menu>summary{width:38px;height:38px}
+      .lead,.intro{padding-left:50px}
+      header.top h1{font-size:20px}
+      #lobbyView{overflow-y:auto;min-height:0}
+      .choices{gap:10px}
+      .choice{padding:14px 16px}
+      .choice .icon{font-size:26px;line-height:1.2}
+      .choice h2{font-size:19px;margin:2px 0 8px}
+      .choice p:not(:has(button,input,select)){display:none}
+      .choice input,.choice select{padding:10px 14px}
+      .choice button{padding:11px 18px}
+      #toast{bottom:auto;top:calc(54px + env(safe-area-inset-top, 0px))}
+      .portal-panel{width:min(284px,calc(100vw - 16px))}
+      /* 遊びやすさ優先のスマホ構成 */
+      .status-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+      .status-bar::-webkit-scrollbar{display:none}
+      .controls{padding-bottom:6px}
+      .room-grid{grid-template-rows:minmax(0,1fr) auto}
+      .stage-card{display:flex;flex-direction:column;min-height:0;height:100%}
+      .stage-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+      .side{max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}
+      .side #setupCard{order:-1}
+      .canvas-wrap canvas{width:100%;height:auto;display:block}
+      #pad{width:min(72vw,calc(100dvh - 440px),320px);margin:10px auto}
+      .stat{margin:8px 0;gap:8px}
+      .row button{flex:1}
+      #standings{font-size:13px;max-height:104px;overflow-y:auto}
+      .trainGrid{gap:8px;margin:10px 0}
+      .trainBtn{padding:12px 4px;font-size:15px}
+      .gauge{height:38px;margin:8px 0}
+      #trainStopBtn,#jumpBtn,#hammerBtn,#ljBtn{width:100%;min-height:64px;font-size:21px}
+      #swipeArea,#tileArea{height:34dvh !important;min-height:190px}
+      #palette{width:calc(100vw - 16px);max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+      .go{width:100%;padding:16px 20px}
+      .mine-actions{display:flex;gap:8px;width:min(96vw,460px);flex:none}
+      .mine-actions button{flex:1;width:auto !important;height:46px !important;padding:0 4px}
+    }
+    @media(max-height:500px) and (max-width:920px){
+      header.top,body > header{display:none}
+      .board-frame{width:min(100%,calc(100dvh - 70px))}
+      #pad{width:min(60vw,calc(100dvh - 190px))}
+    }
+
+
+    /* 「画面を大きく」モード（メニュー／全画面で切替） */
+    html.portal-big header.top, html.portal-big body > header, html.portal-big body > h1, html.portal-big main > .top{display:none}
+    html.portal-big .wrap, html.portal-big main{max-width:none;width:100%;padding:10px}
+    html.portal-big .layout, html.portal-big .room-grid, html.portal-big #hostView{grid-template-columns:minmax(0,1fr)}
+    html.portal-big .controls, html.portal-big aside, html.portal-big .side,
+    html.portal-big #hostView > .card{display:none}
+    html.portal-big .board-frame{width:min(100%,calc(100vh - 24px))}
+    html.portal-big .table{min-height:calc(100vh - 24px)}
+    html.portal-big .stage-body{min-height:calc(100vh - 110px)}
+    html.portal-big #hostView > div:last-child{width:min(100%,calc((100vh - 56px) * 1.6))}
+    html.portal-big #palette{transform:translateX(-50%) scale(.86);transform-origin:bottom center}
+    @media(prefers-reduced-motion:reduce){
+      .portal-menu>summary,.portal-item,.btn{transition:none}
+    }
+    @media(max-width:640px){#guestView{padding:14px 14px 10px}#guestTitle{font-size:19px;margin:0 0 8px}#phaseBanner{padding:9px 12px;margin:0 0 8px;font-size:17px}#standings .prow{padding:5px 10px;margin:4px 0;font-size:13.5px}.chips{margin:6px 0;gap:6px}.chip{padding:5px 11px;font-size:12.5px}.statbar{margin:5px 0;font-size:13px}.statbar .lab{width:88px}.statbar .bar{height:13px}.statbar .val{font-size:16px;width:32px}#trainLog{min-height:22px;margin:4px 0;font-size:14.5px}.trainGrid{grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}.trainBtn{padding:10px 4px;font-size:14.5px;border-radius:15px}.trainBtn .ticon{font-size:27px}.trainBtn small{font-size:10.5px}.gauge{height:36px;margin:8px 0}#trainStopBtn{width:100%;padding:13px;font-size:16.5px}#trainPanel .small{font-size:11.5px;line-height:1.55;margin:7px 0 0}}
+</style>
+<meta name="theme-color" content="#0c1f1a">
+</head>
+<body>
+  <details class="portal-menu" id="portalMenu">
+    <summary aria-label="メニューを開く" title="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="portal-panel" role="menu">
+      <div class="portal-panel-head">
+        <span class="portal-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="16" cy="11" r=".7" fill="#fff" stroke="none"/><circle cx="18.6" cy="13.6" r=".7" fill="#fff" stroke="none"/></svg></span>
+        <div><b>30秒育成！抽選三種競技バトル</b><span>みんなの遊び場</span></div>
+      </div>
+      <a class="portal-item main" href="index.html">ロビーに戻る <span aria-hidden="true">→</span></a>
+      <button type="button" class="portal-item" id="portalBigBtn" aria-pressed="false">ゲーム画面を大きく <span aria-hidden="true">⛶</span></button>
+      <button type="button" class="portal-item" id="portalFsBtn">全画面表示 <span aria-hidden="true">↗</span></button>
+      <p class="portal-note" id="portalMenuNote">対戦が始まってから「全画面表示」にすると、操作パネルが隠れて画面いっぱいに遊べます。</p>
+    </div>
+  </details>
+  
+<header>
+  <h1>30秒育成！抽選三種競技バトル</h1>
+  <p class="lead">全5競技から3つを抽選！育成タイムはタイミングゲームでパワー・スピード・テクニックを育てて、抽選された競技で勝負！</p>
+</header>
+<main>
+  <!-- 入口 -->
+  <section id="lobbyView" class="choices">
+    <div class="card choice">
+      <div class="icon">🖥️</div><h2>PCでホストになる</h2>
+      <p>この画面が競技場になります。QRコードをスマホで読み取って参加してもらってください。CPU補充で人数が少なくても対戦できます。</p>
+      <button id="hostBtn">ホスト画面を開く</button>
+    </div>
+    <div class="card choice">
+      <div class="icon">📱</div><h2>スマホで参加する</h2>
+      <p>ホスト画面のQRコードを読み取るか、部屋コードを入力してください。育成も競技もスマホ操作です。</p>
+      <div class="row"><input id="joinCode" placeholder="部屋コード" maxlength="6" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
+      <button id="joinBtn" class="sub">参加</button></div>
+    </div>
+    <div class="card choice">
+      <div class="icon">🤖</div><h2>1人でCPU対戦</h2>
+      <p>この端末だけで遊べます。タイプの違うCPU3人と、抽選・育成・三種競技まで対戦します。</p>
+      <div class="row"><input id="soloName" placeholder="名前（例：たろう）" maxlength="10">
+      <select id="soloTime"><option value="20">育成20秒</option><option value="30" selected>育成30秒</option><option value="45">育成45秒</option></select></div>
+      <p style="min-height:0"><button id="soloBtn" class="sub" style="width:100%">CPU対戦スタート</button></p>
+    </div>
+  </section>
+
+  <!-- ホスト -->
+  <section id="hostView" class="hidden">
+    <div class="card">
+      <div class="small" style="text-align:center">スマホでQRコードを読み取って参加</div>
+      <div id="qrBox"></div>
+      <div class="roomCode" id="roomCodeText">------</div>
+      <div class="row"><button id="copyBtn" class="ghost">参加リンクをコピー</button></div>
+      <h3>参加者 <span id="playerCount"></span></h3>
+      <ul id="playerList"></ul>
+      <p class="small">🧱瓦割り／🏃長距離走／🚧障害物競走／🦘幅跳び／🔨ハンマー投げ の5競技から3つを抽選します。抽選結果を見てから育成できるので、狙いを絞って育てるのがコツです。</p>
+      <div class="row">
+        <select id="trainTimeSel"><option value="20">育成20秒</option><option value="30" selected>育成30秒</option><option value="45">育成45秒</option></select>
+        <button id="startBtn">スタート</button>
+      </div>
+      <label class="check"><input type="checkbox" id="cpuFill" checked> CPUを補充して4人で対戦する</label>
+      <label class="check"><input type="checkbox" id="hostPlay"> ホストもキーボードで参加（育成1〜3＋スペースで止める／瓦・障害物・幅跳び・ハンマー=スペース／長距離=↑↓交互）</label>
+      <div class="row"><button id="skipBtn" class="ghost" disabled>説明・結果をスキップ</button></div>
+      <p class="small" id="connState">接続を準備しています…</p>
+    </div>
+    <div>
+      <div id="timerBar"><div id="timerFill"></div></div>
+      <div id="stageWrap">
+        <canvas id="stage" width="960" height="600"></canvas>
+        <div id="overlay"><p class="big" id="overlayTitle">参加者を待っています</p><div id="overlayBody" class="small" style="color:#fff;opacity:.92">QRコードをスマホで読み取ってね</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- スマホ／ソロ操作 -->
+  <section id="guestView" class="card hidden">
+    <h2 id="guestTitle">参加する</h2>
+    <div id="guestSetup">
+      <div class="row"><input id="nameInput" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <p class="small">部屋コード：<b id="guestCode"></b></p>
+      <button id="connectBtn" class="sub" style="width:100%">ホストに接続する</button>
+    </div>
+    <div id="guestPlay" class="hidden">
+      <div id="phaseBanner"><span id="phaseName">待機中</span><span id="phaseTimer"></span></div>
+      <div id="standings"></div>
+
+      <div id="waitPanel">
+        <p class="small">ホストのスタートを待っています。<br>
+        全5競技（🧱瓦割り・🏃長距離走・🚧障害物競走・🦘幅跳び・🔨ハンマー投げ）から3つが抽選され、そのあと育成タイムです。</p>
+      </div>
+
+      <div id="drawPanel" class="hidden">
+        <p class="small" style="font-size:15px">今回の競技はこの3つ！<br>この競技に合わせて能力を育てよう</p>
+        <div class="drawList" id="drawList"></div>
+      </div>
+
+      <div id="trainPanel" class="hidden">
+        <div class="chips" id="drawnChips"></div>
+        <div class="statbar"><span class="lab">💪 パワー</span><div class="bar"><div class="fill" id="powFill" style="background:#d63c2a"></div></div><span class="val" id="powVal">10</span></div>
+        <div class="statbar"><span class="lab">⚡ スピード</span><div class="bar"><div class="fill" id="spdFill" style="background:#2e6fd6"></div></div><span class="val" id="spdVal">10</span></div>
+        <div class="statbar"><span class="lab">🎯 テクニック</span><div class="bar"><div class="fill" id="tecFill" style="background:#1f9d63"></div></div><span class="val" id="tecVal">10</span></div>
+        <div id="trainLog">育てたい能力を選んでね！</div>
+        <div class="trainGrid">
+          <button class="trainBtn" id="trainPow"><span class="ticon">🏋️</span>筋トレ<small>パワーUP</small></button>
+          <button class="trainBtn" id="trainSpd"><span class="ticon">🏃</span>ダッシュ練習<small>スピードUP</small></button>
+          <button class="trainBtn" id="trainTec"><span class="ticon">🎯</span>技練習<small>テクニックUP</small></button>
+        </div>
+        <div class="gauge" id="trainGauge">
+          <div class="zone zoneOk" id="zoneOk"></div>
+          <div class="zone zoneGood" id="zoneGood"></div>
+          <div class="zone zonePerfect" id="zonePerfect"></div>
+          <div class="marker" id="gaugeMarker" style="left:0%"></div>
+        </div>
+        <button id="trainStopBtn" disabled>⏱️ ここだ！止める</button>
+        <p class="small">練習を選ぶとゲージが動き出します。赤いゾーンの中心で止めるほど大きく育ちます（PERFECT +6／GOOD +4／OK +2／はずれ +1）。</p>
+      </div>
+
+      <div id="introPanel" class="hidden">
+        <div class="bigArea" style="cursor:default">
+          <div class="huge" id="introIcon">🧱</div>
+          <div class="count" id="introTitle">瓦割り</div>
+          <p class="small" id="introHow" style="font-size:15px"></p>
+        </div>
+      </div>
+
+      <div id="tilePanel" class="hidden">
+        <div class="bigArea" id="tileArea">
+          <div id="tileStack">🧱🧱🧱<br>🧱🧱🧱</div>
+          <div id="crackBar"><div id="crackFill"></div></div>
+          <div class="count"><span id="tileCount">0</span> 枚</div>
+          <p class="small" style="font-size:15px">画面を連打して瓦を割ろう！<br><b id="tileNeed">1枚に○回</b>・あと <b id="tileLeft">○</b> 回で割れる（パワーが高いほど少ない回数）</p>
+        </div>
+      </div>
+
+      <div id="runPanel" class="hidden">
+        <div class="bigArea" id="swipeArea">
+          <div class="swipeArrows">⬆️⬇️</div>
+          <div class="count"><span id="runDist">0</span> m</div>
+          <p class="small" style="font-size:15px">ゴールなし！制限時間まで上下交互に縦スワイプして走り続けよう！<br>スピードが高いほど1スワイプで進む（PCは↑↓キー交互でもOK）</p>
+          <div class="small">スワイプ <span id="runSwipeCount">0</span> 回</div>
+        </div>
+      </div>
+
+      <div id="hurdlePanel" class="hidden">
+        <div class="track" id="hurdleTrack">
+          <div id="hurdleZone"></div>
+          <div id="runnerEl">🏃</div>
+          <div id="hurdleEl">🚧</div>
+        </div>
+        <div class="judge" id="hurdleJudge">障害物が黄色ゾーンに入ったらジャンプ！</div>
+        <div id="goalBar"><div id="goalFill"></div></div>
+        <div class="small"><span id="hurdleDist">0</span>m / ゴール100m　速度 <span id="hurdleSpeed">0</span>km/h　障害物 <span id="hurdleNow">0</span>/9<br>
+        ジャストタイミングで加速、引っかかると減速！テクニックが高いほど判定ゾーンが広い</div>
+        <button class="bigBtn" id="jumpBtn">⬆️ ジャンプ！</button>
+      </div>
+
+      <div id="longjumpPanel" class="hidden">
+        <div class="track" id="ljTrack">
+          <div id="ljSand"></div>
+          <div id="ljBoard"></div>
+          <div id="ljRunner">🏃</div>
+        </div>
+        <div class="judge" id="ljJudge">白い踏切板のところでジャンプ！</div>
+        <div class="gauge" id="ljGauge">
+          <div class="zone zoneGood" id="ljZoneGood"></div>
+          <div class="zone zonePerfect" id="ljZonePerfect"></div>
+          <div class="marker" id="ljMarker" style="left:0%"></div>
+        </div>
+        <div class="small"><span id="ljAttempt">1</span>回目 / 3回　ベスト <span id="ljBest">-</span><br>
+        踏切のタイミング→角度ゲージを44°付近で止める2段タイミング。スピードとテクニックが効く</div>
+        <button class="bigBtn" id="ljBtn">🦘 ジャンプ！</button>
+      </div>
+
+      <div id="hammerPanel" class="hidden">
+        <div id="hammerCircle">
+          <div id="hammerTarget">🎯</div>
+          <div id="hammerNeedle"><div id="hammerHead">🔨</div></div>
+          <div id="hammerCenter">🧍</div>
+        </div>
+        <div class="judge" id="hammerJudge">🔨が🎯の方向に来たら離す！</div>
+        <div class="small"><span id="hammerAttempt">1</span>投目 / 3投　ベスト <span id="hammerBest">-</span><br>
+        回転は投げるたびに速くなる。パワーが飛距離、テクニックが方向の安定に効く</div>
+        <button class="bigBtn" id="hammerBtn">🔨 離す！</button>
+      </div>
+
+      <div id="resultPanel" class="hidden">
+        <div id="resultBody"></div>
+        <div class="row">
+          <button id="guestSkipBtn" class="ghost hidden">次へ進む</button>
+          <button id="rematchBtn" class="hidden">もう一度対戦</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var CANONICAL_URL = "https://hey254584under-ground.github.io/multi_games/training.html";
+  var PEER_PREFIX = "train-battle-v1-";
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  var COLORS = ["#e4572e","#2e86e4","#f2b705","#7b4fd0","#18a058","#e44a8a","#00a3a3","#8a5a2b"];
+  var FACES = ["🦊","🐼","🐸","🐙","🦉","🐰","🐯","🐧"];
+  var POINTS = [10,7,5,3,2,1,1,1];
+  var HURDLE_GOAL = 100;
+  var HURDLE_POS = [10,20,30,40,50,60,70,80,90];
+  var EVENTS = {
+    tile:    {name:"瓦割り", icon:"🧱", dur:12, statName:"パワー",
+              how:"画面を連打して瓦を割ろう！パワーが高いほど、少ない連打回数で1枚割れます。"},
+    run:     {name:"長距離走", icon:"🏃", dur:18, statName:"スピード",
+              how:"ゴールなし！制限時間まで上下交互に縦スワイプして走り続けよう。スピードが高いほど1スワイプで進みます。"},
+    hurdle:  {name:"障害物競走", icon:"🚧", dur:25, statName:"テクニック",
+              how:"100m先のゴールまで自動で走ります。障害物が黄色ゾーンに入った瞬間にジャンプ！ジャストで加速、引っかかると減速します。"},
+    longjump:{name:"幅跳び", icon:"🦘", dur:18, statName:"スピード＋テクニック",
+              how:"踏切板のところでジャンプし、続けて角度ゲージを44°付近で止めよう。3回跳んでベスト記録で勝負！"},
+    hammer:  {name:"ハンマー投げ", icon:"🔨", dur:14, statName:"パワー＋テクニック",
+              how:"回転するハンマーが🎯の方向に来た瞬間に離そう。3投してベスト記録で勝負！回転は投げるたびに速くなります。"}
+  };
+  var EVENT_KEYS = Object.keys(EVENTS);
+  var TRAIN_INFO = {
+    pow:{icon:"🏋️", label:"筋トレ", statName:"パワー"},
+    spd:{icon:"🏃", label:"ダッシュ練習", statName:"スピード"},
+    tec:{icon:"🎯", label:"技練習", statName:"テクニック"}
+  };
+  var TRAIN_GAIN = {perfect:6, good:4, ok:2, miss:1};
+  var TRAIN_LABEL = {perfect:"🌟 PERFECT！", good:"👍 GOOD", ok:"OK", miss:"はずれ…"};
+
+  function $(id){ return document.getElementById(id); }
+  function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("show");},2600); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function makeCode(){ var s=""; for(var i=0;i<6;i++) s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]; return s; }
+  function baseUrl(){
+    try{
+      if(window.self!==window.top) return CANONICAL_URL;
+      if(location.protocol!=="http:" && location.protocol!=="https:") return CANONICAL_URL;
+      if(/\.invalid$/.test(location.hostname)) return CANONICAL_URL;
+    }catch(e){ return CANONICAL_URL; }
+    return location.origin + location.pathname;
+  }
+  function show(id){ ["lobbyView","hostView","guestView"].forEach(function(v){ $(v).classList.toggle("hidden", v!==id); }); }
+
+  var params = new URLSearchParams(location.search);
+  var joinRoom = (params.get("r")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  var role = ""; // host | guest | solo
+
+  /* ================= エンジン（ホスト／ソロ共通） ================= */
+  var H = null;
+  function newEngine(){
+    return { code:"", peer:null, players:{}, order:[], phase:"lobby", event:null,
+             flow:[], flowIdx:-1, phaseId:0, phaseStartAt:0, phaseEndAt:0, phaseDur:0,
+             trainTime:30, drawn:[], lastResult:null, announceId:0, announceText:"",
+             tickTimer:null, lastBroadcast:0, lastTickAt:0 };
+  }
+  function addPlayer(id, name, conn, isCPU, personality){
+    var idx = H.order.length % COLORS.length;
+    var p = { id:id, name:(name||"プレイヤー").slice(0,10), conn:conn||null, isCPU:!!isCPU,
+      personality:personality||null, color:COLORS[idx], face:FACES[idx],
+      stats:{pow:10,spd:10,tec:10}, total:0,
+      eventScores:{}, eventRanks:{}, busyUntil:0, trainAnim:"", trainAnimUntil:0,
+      tileHits:0, tilesBroken:0, hitsNeeded:10, taps:0,
+      distance:0, swipes:0, lastSwipeDir:"",
+      hurdleDist:0, hurdleSpeed:0, hurdleIdx:0, hurdleFinishTime:null,
+      jumpUntil:0, crashUntil:0,
+      attempts:0, bestDistance:0, lastAttemptAt:0,
+      cpuNextTrain:0, cpuRate:0, cpuAcc:0, cpuNextAttempt:0, lastSeen:Date.now() };
+    H.players[id] = p;
+    if(H.order.indexOf(id)<0) H.order.push(id);
+    return p;
+  }
+  function removePlayer(id){
+    if(!H || !H.players[id]) return;
+    delete H.players[id];
+    H.order = H.order.filter(function(x){return x!==id;});
+  }
+  var CPU_TYPES = [
+    {name:"ゴリラCPU", weights:{pow:.65,spd:.2,tec:.15}},
+    {name:"チーターCPU", weights:{pow:.15,spd:.65,tec:.2}},
+    {name:"忍者CPU", weights:{pow:.15,spd:.2,tec:.65}},
+    {name:"バランスCPU", weights:{pow:.34,spd:.33,tec:.33}}
+  ];
+  function fillCPUs(target){
+    H.order.filter(function(id){return H.players[id] && H.players[id].isCPU;})
+      .forEach(function(id){ removePlayer(id); });
+    var n = 0;
+    while(H.order.length < target && n < CPU_TYPES.length){
+      var t = CPU_TYPES[n];
+      addPlayer("cpu"+n, t.name, null, true, t);
+      n++;
+    }
+  }
+  function hitsNeededFor(pow){ return clamp(Math.round(12 - pow*0.09), 3, 10); }
+  function hurdleBaseSpeed(p){ return 4.5 + p.stats.tec*0.035 + p.stats.spd*0.015; }
+  function resetEventFields(p){
+    p.tileHits = 0; p.tilesBroken = 0; p.taps = 0;
+    p.hitsNeeded = hitsNeededFor(p.stats.pow);
+    p.distance = 0; p.swipes = 0; p.lastSwipeDir = "";
+    p.hurdleDist = 0; p.hurdleSpeed = hurdleBaseSpeed(p);
+    p.hurdleIdx = 0; p.hurdleFinishTime = null;
+    p.attempts = 0; p.bestDistance = 0; p.lastAttemptAt = 0;
+    p.cpuAcc = 0; p.cpuRate = 0; p.cpuNextAttempt = 0;
+  }
+  function resetPlayerForGame(p){
+    p.stats = {pow:10,spd:10,tec:10}; p.total = 0;
+    p.eventScores = {}; p.eventRanks = {}; p.busyUntil = 0;
+    resetEventFields(p);
+  }
+  function announce(text){ H.announceId++; H.announceText = text; }
+  function drawEvents(){
+    var keys = EVENT_KEYS.slice();
+    for(var i=keys.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var tmp = keys[i]; keys[i] = keys[j]; keys[j] = tmp;
+    }
+    return keys.slice(0,3);
+  }
+  function startGame(){
+    if(role==="host"){
+      syncHostPlayer();
+      var humans = H.order.filter(function(id){return !H.players[id].isCPU;});
+      if(!humans.length){ toast("参加者がいません。スマホで参加するか、ホスト参加にチェックしてね"); return; }
+      H.trainTime = +$("trainTimeSel").value || 30;
+      if($("cpuFill").checked) fillCPUs(4); else fillCPUs(0);
+    } else if(role==="solo"){
+      fillCPUs(4);
+    }
+    H.order.forEach(function(id){ resetPlayerForGame(H.players[id]); });
+    H.drawn = drawEvents();
+    H.flow = [{phase:"draw", dur:4}, {phase:"training", dur:H.trainTime}];
+    H.drawn.forEach(function(ev){
+      H.flow.push({phase:"intro", event:ev, dur:3});
+      H.flow.push({phase:ev, event:ev, dur:EVENTS[ev].dur});
+      H.flow.push({phase:"result", event:ev, dur:4});
+    });
+    H.flow.push({phase:"final", event:H.drawn[H.drawn.length-1], dur:0});
+    H.flowIdx = -1;
+    announce("🎲 競技抽選！" + H.drawn.map(function(ev){return EVENTS[ev].icon+EVENTS[ev].name;}).join("・"));
+    nextPhase();
+    if(role==="host") renderPlayers();
+  }
+  function nextPhase(){
+    H.flowIdx++;
+    var step = H.flow[H.flowIdx] || {phase:"final", event:H.event, dur:0};
+    H.phase = step.phase;
+    H.event = step.event || null;
+    H.phaseId++;
+    H.phaseDur = step.dur || 0;
+    H.phaseStartAt = Date.now();
+    H.phaseEndAt = H.phaseDur ? H.phaseStartAt + H.phaseDur*1000 : 0;
+    if(EVENT_KEYS.indexOf(H.phase)>=0){
+      H.order.forEach(function(id){
+        var p = H.players[id]; resetEventFields(p);
+        if(p.isCPU){
+          if(H.phase==="tile") p.cpuRate = 4.8 + Math.random()*1.4;
+          if(H.phase==="run") p.cpuRate = 2.3 + Math.random()*0.9;
+          if(H.phase==="longjump" || H.phase==="hammer")
+            p.cpuNextAttempt = Date.now() + 1800 + Math.random()*1500;
+        }
+      });
+      announce(EVENTS[H.event].icon + " " + EVENTS[H.event].name + "スタート！");
+    }
+    if(H.phase==="training") announce("🏋️ 育成タイム！抽選競技に合わせて育てよう");
+    if(H.phase==="result") computeResult(H.event);
+    if(H.phase==="final"){ computeFinal(); announce("🏆 最終結果発表！"); }
+    if(role==="host"){ renderPlayers(); updateHostOverlay(); }
+    broadcastState();
+  }
+  function skipPhase(){
+    if(!H) return;
+    if(H.phase==="draw" || H.phase==="intro" || H.phase==="result") nextPhase();
+  }
+  function rawOf(p, event){
+    if(event==="tile") return p.tilesBroken + p.tileHits/p.hitsNeeded;
+    if(event==="run") return p.distance;
+    if(event==="hurdle") return p.hurdleFinishTime!==null
+      ? HURDLE_GOAL + Math.max(0, EVENTS.hurdle.dur-p.hurdleFinishTime)*2
+      : p.hurdleDist;
+    if(event==="longjump" || event==="hammer") return p.bestDistance;
+    return 0;
+  }
+  function formatRaw(event, raw, p){
+    if(event==="tile") return Math.floor(raw) + "枚";
+    if(event==="run") return Math.floor(raw) + "m";
+    if(event==="hurdle"){
+      if(p && p.hurdleFinishTime!==null) return "ゴール " + p.hurdleFinishTime.toFixed(1) + "秒";
+      return Math.floor(p ? p.hurdleDist : raw) + "m";
+    }
+    if(event==="longjump" || event==="hammer") return raw.toFixed(2) + "m";
+    return String(raw);
+  }
+  function computeResult(event){
+    var list = H.order.map(function(id){ return H.players[id]; }).filter(Boolean)
+      .map(function(p){ return {p:p, raw:rawOf(p,event)}; })
+      .sort(function(a,b){ return b.raw-a.raw; });
+    var rank = 0, prevRaw = null;
+    list.forEach(function(item, i){
+      if(prevRaw===null || Math.abs(item.raw-prevRaw) > 0.0001){ rank = i+1; prevRaw = item.raw; }
+      item.rank = rank;
+      item.points = POINTS[rank-1] || 1;
+      item.p.total += item.points;
+      item.p.eventScores[event] = item.points;
+      item.p.eventRanks[event] = rank;
+    });
+    H.lastResult = { event:event, rows:list.map(function(item){
+      return {id:item.p.id, rank:item.rank, points:item.points,
+              rawText:formatRaw(event, item.raw, item.p)};
+    })};
+  }
+  function computeFinal(){
+    var list = H.order.map(function(id){ return H.players[id]; }).filter(Boolean)
+      .sort(function(a,b){
+        if(b.total!==a.total) return b.total-a.total;
+        var ra = 0, rb = 0;
+        H.drawn.forEach(function(ev){ ra += a.eventRanks[ev]||9; rb += b.eventRanks[ev]||9; });
+        return ra-rb;
+      });
+    var rank = 0, prev = null;
+    H.lastResult = { event:"final", rows:list.map(function(p,i){
+      if(prev===null || p.total!==prev){ rank = i+1; prev = p.total; }
+      return {id:p.id, rank:rank, points:p.total, rawText:p.total+"点"};
+    })};
+  }
+
+  /* ---- 育成（タイミングゲーム） ---- */
+  function doTrain(p, stat, quality){
+    if(!H || H.phase!=="training") return null;
+    if(!TRAIN_INFO[stat] || !TRAIN_GAIN[quality]) return null;
+    var now = Date.now();
+    if(now < p.busyUntil) return null;
+    p.busyUntil = now + 900;
+    p.trainAnim = stat; p.trainAnimUntil = now + 900;
+    var gain = TRAIN_GAIN[quality];
+    p.stats[stat] = Math.min(99, p.stats[stat]+gain);
+    var fb = {type:"feedback", kind:"train", stat:stat, quality:quality, gain:gain,
+      text:TRAIN_LABEL[quality] + " " + TRAIN_INFO[stat].statName + " +" + gain,
+      stats:{pow:p.stats.pow, spd:p.stats.spd, tec:p.stats.tec}};
+    sendFeedback(p, fb);
+    return fb;
+  }
+  function sendFeedback(p, fb){
+    if(p.conn && p.conn.open){ try{ p.conn.send(fb); }catch(e){} }
+    else if(role==="solo" && p.id==="me"){ onLocalFeedback(fb); }
+    else if(role==="host" && p.id==="host"){ toast(fb.text); }
+  }
+
+  /* ---- 競技アクション ---- */
+  function phaseElapsed(){ return (Date.now()-H.phaseStartAt)/1000; }
+  function doTap(p){
+    if(H.phase!=="tile") return;
+    if(p.taps > phaseElapsed()*16 + 12) return;
+    p.taps++;
+    p.tileHits++;
+    if(p.tileHits >= p.hitsNeeded){ p.tilesBroken++; p.tileHits = 0; }
+  }
+  function doSwipe(p, dir){
+    if(H.phase!=="run") return;
+    if(dir!=="U" && dir!=="D") return;
+    if(p.swipes > phaseElapsed()*8 + 8) return;
+    p.swipes++;
+    var factor = 1;
+    if(p.lastSwipeDir) factor = (p.lastSwipeDir!==dir) ? 1.15 : 0.85;
+    p.lastSwipeDir = dir;
+    p.distance += (1.6 + p.stats.spd*0.045) * factor;
+  }
+  function hurdleEffect(p, result){
+    var base = hurdleBaseSpeed(p);
+    if(result==="perfect"){ p.hurdleSpeed = Math.min(base+3, p.hurdleSpeed+1.2); p.jumpUntil = Date.now()+600; }
+    else if(result==="good"){ p.hurdleSpeed = Math.min(base+3, p.hurdleSpeed+0.3); p.jumpUntil = Date.now()+600; }
+    else { p.hurdleSpeed = Math.max(2.5, p.hurdleSpeed*0.55); p.crashUntil = Date.now()+700; }
+  }
+  function hurdleJudge(p, distToHurdle){
+    var diff = Math.abs(distToHurdle - 1.2);
+    var perfectTol = 0.35 + p.stats.tec*0.006;
+    if(diff<=perfectTol) return "perfect";
+    if(diff<=perfectTol+0.8) return "good";
+    return "miss";
+  }
+  // スマホ／ソロ側で判定した進行状況を受け取る
+  function doHurdleProgress(p, msg){
+    if(H.phase!=="hurdle" || p.hurdleFinishTime!==null) return;
+    var dist = clamp(+msg.distance||0, 0, HURDLE_GOAL);
+    if(dist < p.hurdleDist) return;
+    if(dist > phaseElapsed()*13 + 6) return; // ありえない速度は無効
+    p.hurdleDist = dist;
+    if(typeof msg.speed==="number") p.hurdleSpeed = clamp(msg.speed, 0, 14);
+    if(msg.result==="perfect" || msg.result==="good" || msg.result==="miss"){
+      if(msg.result==="miss") p.crashUntil = Date.now()+700;
+      else p.jumpUntil = Date.now()+600;
+    }
+    if(dist>=HURDLE_GOAL){
+      p.hurdleFinishTime = phaseElapsed();
+      announce("🏁 " + p.name + " がゴール！ " + p.hurdleFinishTime.toFixed(1) + "秒");
+      broadcastState();
+    }
+  }
+  // ホスト（キーボード参加）用：エンジン側で判定
+  function doHurdleJump(p){
+    if(H.phase!=="hurdle" || p.hurdleFinishTime!==null) return;
+    if(p.hurdleIdx>=HURDLE_POS.length) return;
+    var d = HURDLE_POS[p.hurdleIdx] - p.hurdleDist;
+    if(d>4.5) return;
+    hurdleEffect(p, hurdleJudge(p, d));
+    p.hurdleIdx++;
+  }
+  function attemptFeedback(p, dist, label){
+    var isBest = dist>=p.bestDistance;
+    p.bestDistance = Math.max(p.bestDistance, dist);
+    sendFeedback(p, {type:"feedback", kind:"attempt", event:H.phase,
+      text:label + " " + dist.toFixed(2) + "m" + (isBest && dist>0 ? "（ベスト更新！）" : ""),
+      best:p.bestDistance, attempts:p.attempts});
+  }
+  function doLongjump(p, jumpQuality, angle){
+    if(H.phase!=="longjump" || p.attempts>=3) return;
+    var now = Date.now();
+    if(now-p.lastAttemptAt < 1200) return;
+    p.lastAttemptAt = now; p.attempts++;
+    var factor = {perfect:1.15, good:1.05, ok:0.92, miss:0.7}[jumpQuality];
+    if(factor===undefined) factor = 0.7;
+    angle = clamp(+angle||0, 0, 75);
+    var angleFactor = Math.max(0.4, 1 - Math.abs(angle-44)/90);
+    var base = 2.2 + p.stats.spd*0.045 + p.stats.tec*0.02;
+    var dist = base * factor * angleFactor;
+    var label = {perfect:"🌟 ジャスト踏切！", good:"👍 いい踏切", ok:"踏切まずまず", miss:"😖 踏切ミス"}[jumpQuality] || "";
+    attemptFeedback(p, dist, label + " 角度" + Math.round(angle) + "°");
+  }
+  function doHammer(p, deviation){
+    if(H.phase!=="hammer" || p.attempts>=3) return;
+    var now = Date.now();
+    if(now-p.lastAttemptAt < 1000) return;
+    p.lastAttemptAt = now; p.attempts++;
+    deviation = clamp(Math.abs(+deviation||0), 0, 180);
+    var base = 8 + p.stats.pow*0.35 + p.stats.tec*0.08;
+    var factor = Math.max(0.25, 1 - deviation/120);
+    var dist = base * factor;
+    var label = deviation<=8 ? "🌟 ジャスト方向！" : deviation<=25 ? "👍 いい方向" :
+                deviation<=55 ? "方向ずれた…" : "😖 大きくそれた…";
+    attemptFeedback(p, dist, label);
+  }
+  // CPU／ホストの試技をシミュレーション
+  function simulateAttempt(p){
+    if(H.phase==="longjump"){
+      var perfectP = 0.15 + p.stats.tec*0.005, r = Math.random();
+      var q = r<perfectP ? "perfect" : r<perfectP+0.4 ? "good" : r<perfectP+0.7 ? "ok" : "miss";
+      var spread = Math.max(8, 28 - p.stats.tec*0.2);
+      var angle = 44 + (Math.random()+Math.random()-1)*spread;
+      doLongjump(p, q, angle);
+    } else if(H.phase==="hammer"){
+      var spread2 = Math.max(15, 55 - p.stats.tec*0.35);
+      var dev = Math.abs(Math.random()+Math.random()-1)*spread2;
+      doHammer(p, dev);
+    }
+  }
+  function handleAction(p, msg){
+    if(!p || !msg) return;
+    if(msg.kind==="train") doTrain(p, msg.stat, msg.quality);
+    else if(msg.kind==="tap") doTap(p);
+    else if(msg.kind==="swipe") doSwipe(p, String(msg.dir||""));
+    else if(msg.kind==="hurdleProgress") doHurdleProgress(p, msg);
+    else if(msg.kind==="hurdleJump") doHurdleJump(p);
+    else if(msg.kind==="longjump") doLongjump(p, String(msg.jumpQuality||"miss"), +msg.angle);
+    else if(msg.kind==="hammer") doHammer(p, +msg.deviation);
+    else if(msg.kind==="simulateAttempt") simulateAttempt(p);
+  }
+
+  /* ---- エンジンtick ---- */
+  function engineTick(){
+    if(!H) return;
+    var now = Date.now();
+    if(H.phaseEndAt && now >= H.phaseEndAt && H.phase!=="final" && H.phase!=="lobby"){
+      nextPhase(); return;
+    }
+    var dt = H.lastTickAt ? clamp((now-H.lastTickAt)/1000, 0, 0.5) : 0.1;
+    H.lastTickAt = now;
+    H.order.forEach(function(id){
+      var p = H.players[id];
+      if(!p) return;
+      if(H.phase==="hurdle" && p.hurdleFinishTime===null && (p.isCPU || p.id==="host")){
+        // CPUとホストはエンジン側で走らせる（スマホは端末側で判定して報告）
+        var base = hurdleBaseSpeed(p);
+        if(p.hurdleSpeed>base) p.hurdleSpeed = Math.max(base, p.hurdleSpeed-0.25*dt);
+        else if(p.hurdleSpeed<base) p.hurdleSpeed = Math.min(base, p.hurdleSpeed+0.8*dt);
+        p.hurdleDist += p.hurdleSpeed*dt;
+        if(p.isCPU && p.hurdleIdx<HURDLE_POS.length &&
+           p.hurdleDist >= HURDLE_POS[p.hurdleIdx]-1.2){
+          var perfectP = clamp(0.12 + p.stats.tec*0.007, 0, 0.8);
+          var r = Math.random();
+          hurdleEffect(p, r<perfectP ? "perfect" : r<perfectP+0.35 ? "good" : "miss");
+          p.hurdleIdx++;
+        }
+        if(p.hurdleDist>=HURDLE_GOAL){
+          p.hurdleDist = HURDLE_GOAL;
+          p.hurdleFinishTime = phaseElapsed();
+          announce("🏁 " + p.name + " がゴール！ " + p.hurdleFinishTime.toFixed(1) + "秒");
+          broadcastState();
+        }
+      }
+      if(!p.isCPU) return;
+      if(H.phase==="training" && now>=p.busyUntil && now>=p.cpuNextTrain){
+        var w = p.personality.weights, r2 = Math.random();
+        var stat = r2<w.pow ? "pow" : (r2<w.pow+w.spd ? "spd" : "tec");
+        var r3 = Math.random();
+        var quality = r3<0.25 ? "perfect" : r3<0.7 ? "good" : r3<0.9 ? "ok" : "miss";
+        doTrain(p, stat, quality);
+        p.cpuNextTrain = now + 1600 + Math.random()*500;
+      } else if(H.phase==="tile"){
+        p.cpuAcc += p.cpuRate*dt;
+        while(p.cpuAcc>=1){ p.cpuAcc-=1; doTap(p); }
+      } else if(H.phase==="run"){
+        p.cpuAcc += p.cpuRate*dt;
+        while(p.cpuAcc>=1){
+          p.cpuAcc-=1;
+          doSwipe(p, p.lastSwipeDir==="U" ? "D" : "U");
+        }
+      } else if((H.phase==="longjump" || H.phase==="hammer") &&
+                p.attempts<3 && now>=p.cpuNextAttempt){
+        simulateAttempt(p);
+        p.cpuNextAttempt = now + 3800 + Math.random()*1500;
+      }
+    });
+    if(H.phase==="hurdle" && H.order.length &&
+       H.order.every(function(id){ return H.players[id].hurdleFinishTime!==null; })){
+      nextPhase(); return;
+    }
+    if(now - H.lastBroadcast > 250){
+      H.lastBroadcast = now;
+      if(H.phase!=="lobby") broadcastState();
+      if(role==="host") updateHostTimer();
+    }
+  }
+  function startEngineLoop(){
+    if(H.tickTimer) return;
+    H.tickTimer = setInterval(engineTick, 100);
+  }
+  function stateMessage(){
+    var remain = H.phaseEndAt ? Math.max(0, H.phaseEndAt-Date.now()) : 0;
+    return { type:"state", phase:H.phase, event:H.event, phaseId:H.phaseId,
+      remainMs:remain, durationMs:H.phaseDur*1000, drawn:H.drawn,
+      announceId:H.announceId, announceText:H.announceText,
+      result:H.lastResult,
+      players:H.order.map(function(id){
+        var p = H.players[id];
+        return { id:p.id, name:p.name, color:p.color, face:p.face, isCPU:p.isCPU,
+          stats:{pow:p.stats.pow,spd:p.stats.spd,tec:p.stats.tec},
+          total:p.total, rawText:H.event ? formatRaw(H.event, rawOf(p,H.event), p) : "",
+          raw:H.event ? rawOf(p,H.event) : 0,
+          eventScores:p.eventScores, eventRanks:p.eventRanks };
+      }) };
+  }
+  function broadcastState(){
+    if(!H) return;
+    var msg = stateMessage();
+    if(role==="solo"){ onLocalState(msg); return; }
+    H.order.forEach(function(id){
+      var p = H.players[id];
+      if(p && p.conn && p.conn.open){ try{ p.conn.send(msg); }catch(e){} }
+    });
+    if(role==="host"){ renderPlayers(); updateHostTimer(); }
+  }
+
+  /* ================= ホスト画面 ================= */
+  function startHost(){
+    role = "host";
+    H = newEngine();
+    show("hostView");
+    var code = makeCode();
+    H.code = code;
+    $("roomCodeText").textContent = code;
+    var url = baseUrl() + "?r=" + code;
+    $("qrBox").innerHTML = "";
+    if(typeof window.QRCode!=="undefined"){
+      new window.QRCode($("qrBox"), {text:url, width:220, height:220, correctLevel:window.QRCode.CorrectLevel.M});
+    } else { $("qrBox").textContent = url; }
+    $("copyBtn").onclick = function(){
+      if(navigator.clipboard) navigator.clipboard.writeText(url).then(function(){toast("参加リンクをコピーしました");});
+      else toast(url);
+    };
+    if(typeof window.Peer==="undefined"){
+      $("connState").textContent = "PeerJSを読み込めませんでした。通信環境を確認してください。（CPU対戦は入口から遊べます）";
+    } else {
+      H.peer = new Peer(PEER_PREFIX + code);
+      H.peer.on("open", function(){ $("connState").textContent="参加を受け付けています。ホストのタブは開いたままにしてください。"; });
+      H.peer.on("connection", function(conn){ setupGuestConn(conn); });
+      H.peer.on("error", function(err){
+        if(err && err.type==="unavailable-id"){ toast("部屋コードが重なったため作り直します"); try{H.peer.destroy();}catch(e){} startHost(); return; }
+        $("connState").textContent = "接続エラー：" + (err && err.type ? err.type : err);
+      });
+      H.peer.on("disconnected", function(){ try{H.peer.reconnect();}catch(e){} });
+    }
+    $("startBtn").onclick = startGame;
+    $("skipBtn").onclick = skipPhase;
+    $("hostPlay").onchange = function(){ syncHostPlayer(); renderPlayers(); broadcastState(); };
+    startEngineLoop();
+    renderPlayers();
+    updateHostOverlay();
+    requestAnimationFrame(hostDrawLoop);
+  }
+  function syncHostPlayer(){
+    if(!H) return;
+    if($("hostPlay").checked && !H.players["host"]) addPlayer("host", "ホスト", null, false);
+    else if(!$("hostPlay").checked && H.players["host"]) removePlayer("host");
+  }
+  function setupGuestConn(conn){
+    conn.on("data", function(msg){
+      if(!msg || typeof msg!=="object") return;
+      if(msg.type==="hello"){
+        var p = H.players[conn.peer] || addPlayer(conn.peer, msg.name, conn, false);
+        p.conn = conn; p.name = (msg.name||p.name).slice(0,10); p.lastSeen = Date.now();
+        conn.send({type:"welcome", id:conn.peer, color:p.color, face:p.face});
+        conn.send(stateMessage());
+        renderPlayers(); broadcastState();
+        toast(p.name + " が参加しました");
+      } else if(msg.type==="action"){
+        handleAction(H.players[conn.peer], msg);
+      }
+    });
+    conn.on("close", function(){ guestLeft(conn.peer); });
+    conn.on("error", function(){ guestLeft(conn.peer); });
+  }
+  function guestLeft(id){
+    if(H && H.players[id]){
+      toast(H.players[id].name + " が退出しました");
+      removePlayer(id);
+      renderPlayers(); broadcastState();
+    }
+  }
+  function renderPlayers(){
+    if(!H) return;
+    var list = $("playerList"); list.innerHTML = "";
+    var sorted = H.order.map(function(id){return H.players[id];}).filter(Boolean)
+      .sort(function(a,b){return b.total-a.total;});
+    sorted.forEach(function(p){
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="dot"></span><span></span><span class="score"></span>';
+      li.children[0].style.background = p.color;
+      li.children[1].textContent = p.face + " " + p.name + (p.isCPU ? " 🤖" : "");
+      li.children[2].textContent = p.total + "点";
+      list.appendChild(li);
+    });
+    $("playerCount").textContent = H.order.length ? "（" + H.order.length + "人）" : "";
+    var inGame = H.phase!=="lobby" && H.phase!=="final";
+    $("startBtn").disabled = inGame;
+    $("startBtn").textContent = H.phase==="final" ? "もう一度対戦" : "スタート";
+    $("skipBtn").disabled = !(H.phase==="draw" || H.phase==="intro" || H.phase==="result");
+  }
+  function phaseTitle(){
+    if(H.phase==="lobby") return "参加者を待っています";
+    if(H.phase==="draw") return "🎲 競技抽選";
+    if(H.phase==="training") return "🏋️ 育成タイム";
+    if(H.phase==="intro") return EVENTS[H.event].icon + " 次は「" + EVENTS[H.event].name + "」";
+    if(H.phase==="result") return EVENTS[H.event].icon + " " + EVENTS[H.event].name + " 結果";
+    if(H.phase==="final") return "🏆 最終結果";
+    return EVENTS[H.event].icon + " " + EVENTS[H.event].name;
+  }
+  function updateHostOverlay(){
+    var ov = $("overlay");
+    if(H.phase==="training" || EVENT_KEYS.indexOf(H.phase)>=0){
+      ov.classList.add("hidden"); return;
+    }
+    ov.classList.remove("hidden");
+    $("overlayTitle").textContent = phaseTitle();
+    var body = "";
+    if(H.phase==="lobby"){
+      body = "QRコードをスマホで読み取ってね<br>全5競技から3つを抽選します<br>" +
+        EVENT_KEYS.map(function(ev){return EVENTS[ev].icon+EVENTS[ev].name;}).join("／");
+    } else if(H.phase==="draw"){
+      body = "<ol>" + H.drawn.map(function(ev){
+        return "<li>" + EVENTS[ev].icon + " " + EVENTS[ev].name +
+          "（" + EVENTS[ev].statName + "）</li>";
+      }).join("") + "</ol><p>この競技に合わせて育成しよう！</p>";
+    } else if(H.phase==="intro"){
+      body = escapeHtml(EVENTS[H.event].how) + "<br>スマホを構えて…";
+    } else if((H.phase==="result" || H.phase==="final") && H.lastResult){
+      body = "<ol>" + H.lastResult.rows.map(function(r){
+        var p = H.players[r.id]; if(!p) return "";
+        var medal = r.rank===1 ? "👑 " : "";
+        var pts = H.phase==="final" ? "" : "（+" + r.points + "点）";
+        return "<li>" + medal + p.face + " " + escapeHtml(p.name) + " ― " + escapeHtml(r.rawText) + pts + "</li>";
+      }).join("") + "</ol>";
+      if(H.phase==="final") body += "<p>おつかれさま！「もう一度対戦」で再戦できます</p>";
+    }
+    $("overlayBody").innerHTML = body;
+  }
+  function updateHostTimer(){
+    if(!H) return;
+    var remain = H.phaseEndAt ? Math.max(0, H.phaseEndAt-Date.now()) : 0;
+    $("timerFill").style.width = (H.phaseDur ? remain/(H.phaseDur*1000)*100 : 100) + "%";
+  }
+  function hostDrawLoop(){
+    if(role!=="host" || !H) return;
+    drawStage();
+    requestAnimationFrame(hostDrawLoop);
+  }
+  function drawStage(){
+    var cv = $("stage"), ctx = cv.getContext("2d"), W = cv.width, Hh = cv.height;
+    ctx.clearRect(0,0,W,Hh);
+    var grad = ctx.createLinearGradient(0,0,0,Hh);
+    if(H.phase==="training" || H.phase==="draw" || H.phase==="lobby"){
+      grad.addColorStop(0,"#f7e3c3"); grad.addColorStop(1,"#e8c491");
+    } else if(H.phase==="tile"){
+      grad.addColorStop(0,"#d9e6d0"); grad.addColorStop(1,"#a8c49a");
+    } else {
+      grad.addColorStop(0,"#a8d8f0"); grad.addColorStop(0.55,"#cfeaf7");
+      grad.addColorStop(0.56,"#c96f4a"); grad.addColorStop(1,"#a8542f");
+    }
+    ctx.fillStyle = grad; ctx.fillRect(0,0,W,Hh);
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.font = "800 36px 'M PLUS Rounded 1c',sans-serif";
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillText(phaseTitle(), 27, 19);
+    ctx.fillStyle = "#33241a"; ctx.fillText(phaseTitle(), 24, 16);
+    if(H.phaseEndAt){
+      var remain = Math.max(0, Math.ceil((H.phaseEndAt-Date.now())/1000));
+      ctx.textAlign = "right"; ctx.fillStyle = "#33241a";
+      ctx.fillText(remain + "秒", W-24, 16);
+      ctx.textAlign = "left";
+    }
+    if(H.announceText){
+      ctx.font = "bold 20px 'Zen Kaku Gothic New',sans-serif";
+      ctx.fillStyle = "rgba(51,36,26,.85)";
+      ctx.fillText(H.announceText, 24, 62);
+    }
+    var players = H.order.map(function(id){return H.players[id];}).filter(Boolean);
+    if(!players.length){
+      ctx.font = "28px sans-serif"; ctx.fillStyle = "#33241a";
+      ctx.fillText("スマホでQRコードを読み取って参加してね", 24, 140);
+      return;
+    }
+    var top = 105, laneH = Math.min(112, (Hh-top-70)/players.length);
+    players.forEach(function(p, i){
+      var y = top + i*laneH;
+      ctx.fillStyle = "rgba(255,252,240,.78)";
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(16, y+4, W-32, laneH-10, 14); else ctx.rect(16,y+4,W-32,laneH-10);
+      ctx.fill();
+      ctx.strokeStyle = p.color; ctx.lineWidth = 4; ctx.stroke();
+      var bounce = (p.trainAnim && Date.now()<p.trainAnimUntil) ? Math.abs(Math.sin(Date.now()/130))*10 : 0;
+      var jump = Date.now()<p.jumpUntil ? 24 : 0;
+      ctx.font = "52px sans-serif"; ctx.textBaseline = "middle";
+      ctx.fillText(p.face, 34, y+laneH/2 - bounce - jump);
+      ctx.font = "bold 20px 'Zen Kaku Gothic New',sans-serif";
+      ctx.fillStyle = "#33241a";
+      ctx.fillText(p.name + (p.isCPU?" 🤖":""), 104, y+24);
+      ctx.font = "bold 16px 'Zen Kaku Gothic New',sans-serif";
+      ctx.fillStyle = "#7a5c3e";
+      ctx.fillText("合計 " + p.total + "点", 104, y+laneH-26);
+      var x0 = 300, x1 = W-40;
+      if(H.phase==="training" || H.phase==="lobby" || H.phase==="draw"){
+        var stats = [["pow","💪","#d63c2a"],["spd","⚡","#2e6fd6"],["tec","🎯","#1f9d63"]];
+        stats.forEach(function(s, si){
+          var by = y + 14 + si*((laneH-22)/3);
+          ctx.font = "18px sans-serif"; ctx.fillStyle = "#33241a";
+          ctx.fillText(s[1], x0, by+9);
+          ctx.fillStyle = "#e8e2d0";
+          ctx.fillRect(x0+34, by, x1-x0-90, 15);
+          ctx.fillStyle = s[2];
+          ctx.fillRect(x0+34, by, (x1-x0-90)*clamp(p.stats[s[0]]/80,0,1), 15);
+          ctx.fillStyle = "#33241a"; ctx.font = "bold 17px sans-serif";
+          ctx.fillText(String(p.stats[s[0]]), x1-48, by+9);
+        });
+        if(p.trainAnim && Date.now()<p.trainAnimUntil){
+          ctx.font = "40px sans-serif";
+          ctx.fillText(TRAIN_INFO[p.trainAnim].icon, x1-70, y+laneH/2-bounce);
+        }
+      } else if(H.event==="tile"){
+        ctx.font = "42px sans-serif";
+        var stack = "";
+        for(var t=0;t<Math.min(10,p.tilesBroken);t++) stack += "🧱";
+        ctx.fillText(stack || "🧱", x0, y+laneH/2-10);
+        ctx.font = "800 28px 'M PLUS Rounded 1c',sans-serif"; ctx.fillStyle = "#33241a";
+        ctx.fillText(p.tilesBroken + "枚（あと" + (p.hitsNeeded-p.tileHits) + "回）", x1-250, y+laneH/2);
+      } else if(H.event==="run" || H.event==="hurdle"){
+        var prog = H.event==="run" ? clamp(p.distance/320,0,1) : p.hurdleDist/HURDLE_GOAL;
+        ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3;
+        ctx.setLineDash([10,8]);
+        ctx.beginPath(); ctx.moveTo(x0, y+laneH-24); ctx.lineTo(x1-30, y+laneH-24); ctx.stroke();
+        ctx.setLineDash([]);
+        if(H.event==="hurdle"){
+          ctx.font = "24px sans-serif";
+          HURDLE_POS.forEach(function(pos){
+            ctx.fillText("🚧", x0+(x1-x0-80)*(pos/HURDLE_GOAL), y+laneH-24);
+          });
+        }
+        ctx.font = "40px sans-serif";
+        ctx.fillText("🏃", x0 + (x1-x0-80)*prog, y+laneH/2-jump);
+        if(H.event==="hurdle") ctx.fillText("🏁", x1-52, y+laneH/2);
+        ctx.font = "800 26px 'M PLUS Rounded 1c',sans-serif"; ctx.fillStyle = "#33241a";
+        var label = formatRaw(H.event, rawOf(p,H.event), p);
+        if(H.event==="hurdle" && p.hurdleFinishTime===null)
+          label += "　" + Math.round(p.hurdleSpeed*3.6) + "km/h";
+        ctx.fillText(label, x0, y+26);
+        if(Date.now()<p.crashUntil){
+          ctx.font = "34px sans-serif";
+          ctx.fillText("💥", x0+(x1-x0-80)*prog+44, y+laneH/2);
+        }
+      } else if(H.event==="longjump" || H.event==="hammer"){
+        var scale = H.event==="longjump" ? 8 : 42;
+        ctx.fillStyle = "#e8e2d0";
+        ctx.fillRect(x0, y+laneH/2-12, x1-x0-170, 24);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x0, y+laneH/2-12, (x1-x0-170)*clamp(p.bestDistance/scale,0,1), 24);
+        ctx.font = "36px sans-serif";
+        ctx.fillText(EVENTS[H.event].icon, x0+(x1-x0-170)*clamp(p.bestDistance/scale,0,1), y+laneH/2);
+        ctx.font = "800 26px 'M PLUS Rounded 1c',sans-serif"; ctx.fillStyle = "#33241a";
+        ctx.fillText(p.bestDistance ? p.bestDistance.toFixed(2)+"m" : "―", x1-150, y+laneH/2);
+        ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#7a5c3e";
+        ctx.fillText(p.attempts + " / 3回", x0, y+24);
+      }
+      ctx.textBaseline = "top";
+    });
+    // ホスト参加時の育成ゲージ
+    if(H.phase==="training" && G.gauge.active){
+      var gy = Hh-52, gx = 120, gw = W-240;
+      ctx.fillStyle = "rgba(51,36,26,.9)";
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(gx-16, gy-34, gw+32, 78, 14); else ctx.rect(gx-16,gy-34,gw+32,78);
+      ctx.fill();
+      ctx.font = "bold 18px sans-serif"; ctx.fillStyle = "#fff";
+      ctx.fillText(TRAIN_INFO[G.gauge.stat].icon + " " + TRAIN_INFO[G.gauge.stat].statName +
+        "育成中…スペースで止める！", gx, gy-28);
+      ctx.fillStyle = "#e8e2d0"; ctx.fillRect(gx, gy, gw, 26);
+      ctx.fillStyle = "rgba(255,197,61,.7)";
+      ctx.fillRect(gx+gw*(G.gauge.target-18)/100, gy, gw*0.36, 26);
+      ctx.fillStyle = "rgba(255,140,40,.8)";
+      ctx.fillRect(gx+gw*(G.gauge.target-10)/100, gy, gw*0.20, 26);
+      ctx.fillStyle = "rgba(214,60,42,.9)";
+      ctx.fillRect(gx+gw*(G.gauge.target-4)/100, gy, gw*0.08, 26);
+      ctx.fillStyle = "#33241a";
+      ctx.fillRect(gx+gw*G.gauge.pos/100-3, gy-4, 6, 34);
+    }
+  }
+
+  /* ================= スマホ／ソロ操作画面 ================= */
+  var G = { code:"", peer:null, conn:null, myId:"", phase:"lobby", event:null, phaseId:-1,
+            announceId:0, deadline:0, ownStats:{pow:10,spd:10,tec:10}, drawn:[],
+            tileHits:0, tilesBroken:0, hitsNeeded:10, swipes:0, lastDir:"", distance:0,
+            gauge:{active:false, stat:"pow", target:50, pos:0, startAt:0, raf:0, cooldownUntil:0},
+            hurdle:{active:false, dist:0, speed:0, base:0, idx:0, raf:0, lastAt:0, lastSend:0, finished:false},
+            lj:{active:false, attempt:0, stage:"", startAt:0, raf:0, jumpQuality:"miss", best:0},
+            hammer:{active:false, attempt:0, startAt:0, raf:0, angle:0, best:0, spinning:false},
+            helloTimer:null };
+  function openGuest(code){
+    role = "guest";
+    G.code = code;
+    show("guestView");
+    $("guestCode").textContent = code;
+    try{ $("nameInput").value = localStorage.getItem("train-name") || ""; }catch(e){}
+    $("connectBtn").onclick = connectGuest;
+  }
+  function connectGuest(){
+    var name = $("nameInput").value.trim() || "プレイヤー";
+    try{ localStorage.setItem("train-name", name); }catch(e){}
+    if(typeof window.Peer==="undefined"){ toast("PeerJSを読み込めませんでした"); return; }
+    $("connectBtn").disabled = true;
+    $("connectBtn").textContent = "接続しています…";
+    if(G.peer){ try{G.peer.destroy();}catch(e){} }
+    G.peer = new Peer();
+    G.peer.on("open", function(){
+      G.conn = G.peer.connect(PEER_PREFIX + G.code, {serialization:"json"});
+      G.conn.on("open", function(){
+        var sendHello = function(){
+          if(G.conn && G.conn.open){ try{ G.conn.send({type:"hello", name:name}); }catch(e){} }
+        };
+        sendHello();
+        clearInterval(G.helloTimer);
+        G.helloTimer = setInterval(sendHello, 1500);
+      });
+      G.conn.on("data", onGuestData);
+      G.conn.on("close", function(){ toast("ホストとの接続が切れました"); resetConnectBtn(); });
+      G.conn.on("error", function(){ toast("接続エラーが起きました"); resetConnectBtn(); });
+    });
+    G.peer.on("error", function(err){
+      clearInterval(G.helloTimer);
+      if(err && err.type==="peer-unavailable") toast("ホストが見つかりません。部屋コードと、PCのホスト画面が開いているか確認してね");
+      else toast("接続エラー：" + (err && err.type ? err.type : err));
+      resetConnectBtn();
+    });
+    G.peer.on("disconnected", function(){ try{G.peer.reconnect();}catch(e){} });
+  }
+  function resetConnectBtn(){
+    $("connectBtn").disabled = false;
+    $("connectBtn").textContent = "ホストに接続する";
+    $("guestSetup").classList.remove("hidden");
+    $("guestPlay").classList.add("hidden");
+  }
+  function onGuestData(msg){
+    if(!msg || typeof msg!=="object") return;
+    if(msg.type==="welcome"){
+      clearInterval(G.helloTimer);
+      G.myId = msg.id;
+      $("guestSetup").classList.add("hidden");
+      $("guestPlay").classList.remove("hidden");
+      $("guestTitle").textContent = "参加できました！ " + (msg.face||"");
+      toast("ホストに接続しました");
+    } else if(msg.type==="state"){
+      onLocalState(msg);
+    } else if(msg.type==="feedback"){
+      onLocalFeedback(msg);
+    }
+  }
+  function startSolo(){
+    role = "solo";
+    H = newEngine();
+    H.trainTime = +$("soloTime").value || 30;
+    var name = $("soloName").value.trim() || "あなた";
+    try{ localStorage.setItem("train-name", name); }catch(e){}
+    addPlayer("me", name, null, false);
+    G.myId = "me";
+    show("guestView");
+    $("guestSetup").classList.add("hidden");
+    $("guestPlay").classList.remove("hidden");
+    $("guestTitle").textContent = "🤖 CPU対戦";
+    startEngineLoop();
+    startGame();
+  }
+  function localAction(action){
+    if(role==="guest"){
+      if(G.conn && G.conn.open){
+        try{ G.conn.send(Object.assign({type:"action"}, action)); }catch(e){}
+      }
+    } else if(role==="solo"){
+      handleAction(H.players["me"], action);
+    } else if(role==="host" && H.players["host"]){
+      handleAction(H.players["host"], action);
+    }
+  }
+  function onLocalFeedback(fb){
+    if(fb.kind==="train"){
+      G.ownStats = fb.stats || G.ownStats;
+      renderOwnStats();
+      $("trainLog").textContent = fb.text;
+      if(fb.quality==="perfect" && navigator.vibrate) navigator.vibrate([60,40,60]);
+    } else if(fb.kind==="attempt"){
+      if(fb.event==="longjump"){
+        G.lj.best = fb.best;
+        $("ljBest").textContent = fb.best ? fb.best.toFixed(2)+"m" : "-";
+        $("ljJudge").textContent = fb.text;
+      } else if(fb.event==="hammer"){
+        G.hammer.best = fb.best;
+        $("hammerBest").textContent = fb.best ? fb.best.toFixed(2)+"m" : "-";
+        $("hammerJudge").textContent = fb.text;
+      }
+      if(navigator.vibrate) navigator.vibrate(50);
+    }
+  }
+  function renderOwnStats(){
+    [["pow","powFill","powVal"],["spd","spdFill","spdVal"],["tec","tecFill","tecVal"]].forEach(function(s){
+      $(s[1]).style.width = clamp(G.ownStats[s[0]]/80*100,0,100) + "%";
+      $(s[2]).textContent = G.ownStats[s[0]];
+    });
+  }
+  function onLocalState(msg){
+    if(msg.announceId && msg.announceId!==G.announceId){
+      G.announceId = msg.announceId;
+      if(G.phaseId>=0) toast(msg.announceText);
+    }
+    G.drawn = msg.drawn || [];
+    var me = null;
+    (msg.players||[]).forEach(function(p){ if(p.id===G.myId) me = p; });
+    if(me){ G.ownStats = me.stats; renderOwnStats(); }
+    var sorted = (msg.players||[]).slice().sort(function(a,b){ return b.total-a.total; });
+    $("standings").innerHTML = sorted.map(function(p){
+      var extra = (msg.event && EVENT_KEYS.indexOf(msg.phase)>=0) || msg.phase==="result"
+        ? "　" + escapeHtml(p.rawText) : "";
+      return '<div class="srow' + (p.id===G.myId?" me":"") + '">' +
+        '<span class="dot" style="background:'+p.color+'"></span>' +
+        "<span>" + p.face + " " + escapeHtml(p.name) + (p.isCPU?" 🤖":"") + extra + "</span>" +
+        '<span class="pts">' + p.total + "点</span></div>";
+    }).join("");
+    G.deadline = msg.remainMs ? Date.now()+msg.remainMs : 0;
+    if(msg.phaseId!==G.phaseId){
+      G.phaseId = msg.phaseId;
+      G.phase = msg.phase; G.event = msg.event;
+      setupLocalPhase(msg);
+    }
+    updatePhaseBanner(msg);
+  }
+  function updatePhaseBanner(msg){
+    var name = "待機中";
+    if(msg.phase==="draw") name = "🎲 競技抽選";
+    else if(msg.phase==="training") name = "🏋️ 育成タイム";
+    else if(msg.phase==="intro") name = "次は " + EVENTS[msg.event].icon + " " + EVENTS[msg.event].name;
+    else if(msg.phase==="result") name = EVENTS[msg.event].icon + " " + EVENTS[msg.event].name + " 結果";
+    else if(msg.phase==="final") name = "🏆 最終結果";
+    else if(msg.event) name = EVENTS[msg.event].icon + " " + EVENTS[msg.event].name;
+    $("phaseName").textContent = name;
+  }
+  setInterval(function(){
+    if(!$("guestPlay") || $("guestPlay").classList.contains("hidden")) return;
+    if(G.deadline){
+      var remain = Math.max(0, Math.ceil((G.deadline-Date.now())/1000));
+      $("phaseTimer").textContent = remain + "秒";
+    } else $("phaseTimer").textContent = "";
+  }, 100);
+  function setupLocalPhase(msg){
+    stopGauge(); stopHurdle(); stopLongjump(); stopHammer();
+    var panels = {lobby:"waitPanel", draw:"drawPanel", training:"trainPanel", intro:"introPanel",
+                  tile:"tilePanel", run:"runPanel", hurdle:"hurdlePanel",
+                  longjump:"longjumpPanel", hammer:"hammerPanel",
+                  result:"resultPanel", final:"resultPanel"};
+    Object.keys(panels).forEach(function(k){
+      $(panels[k]).classList.toggle("hidden", panels[k]!==panels[msg.phase]);
+    });
+    if(msg.phase==="draw"){
+      $("drawList").innerHTML = G.drawn.map(function(ev,i){
+        return (i+1) + ". " + EVENTS[ev].icon + " " + EVENTS[ev].name +
+          " <span class='small'>（" + EVENTS[ev].statName + "）</span>";
+      }).join("<br>");
+    }
+    if(msg.phase==="training"){
+      $("drawnChips").innerHTML = G.drawn.map(function(ev){
+        return '<span class="chip">' + EVENTS[ev].icon + " " + EVENTS[ev].name + "</span>";
+      }).join("");
+      $("trainLog").textContent = "育てたい能力を選んでね！";
+      setTrainButtons(true);
+      $("trainStopBtn").disabled = true;
+    }
+    if(msg.phase==="intro"){
+      $("introIcon").textContent = EVENTS[msg.event].icon;
+      $("introTitle").textContent = EVENTS[msg.event].name;
+      $("introHow").textContent = EVENTS[msg.event].how;
+    }
+    if(msg.phase==="tile"){
+      G.tileHits = 0; G.tilesBroken = 0;
+      G.hitsNeeded = hitsNeededFor(G.ownStats.pow);
+      renderTile();
+    }
+    if(msg.phase==="run"){
+      G.swipes = 0; G.lastDir = ""; G.distance = 0;
+      renderRun();
+    }
+    if(msg.phase==="hurdle") startHurdle();
+    if(msg.phase==="longjump") startLongjump();
+    if(msg.phase==="hammer") startHammer();
+    if(msg.phase==="result" || msg.phase==="final") renderResult(msg);
+    if(navigator.vibrate && EVENT_KEYS.indexOf(msg.phase)>=0) navigator.vibrate(80);
+  }
+  function renderResult(msg){
+    var byId = {};
+    (msg.players||[]).forEach(function(p){ byId[p.id]=p; });
+    var isFinal = msg.phase==="final";
+    var html = "<h3>" + (isFinal ? "🏆 最終結果" : EVENTS[msg.event].icon+" "+EVENTS[msg.event].name+" 結果") + "</h3>";
+    html += '<table class="result">';
+    ((msg.result && msg.result.rows) || []).forEach(function(r){
+      var p = byId[r.id]; if(!p) return;
+      html += "<tr><td>" + (r.rank===1?"👑 ":"") + r.rank + "位</td><td>" +
+        p.face + " " + escapeHtml(p.name) + (p.id===G.myId?"（あなた）":"") + "</td>" +
+        '<td class="num">' + escapeHtml(r.rawText) + "</td>" +
+        '<td class="num">' + (isFinal ? "" : "+"+r.points+"点") + "</td></tr>";
+    });
+    html += "</table>";
+    if(isFinal){
+      var myRow = ((msg.result && msg.result.rows)||[]).filter(function(r){return r.id===G.myId;})[0];
+      if(myRow) html += "<p style='font-weight:900;font-size:18px'>" +
+        (myRow.rank===1 ? "🎉 優勝おめでとう！" : myRow.rank + "位でした。育成の狙いを変えて再挑戦！") + "</p>";
+    }
+    $("resultBody").innerHTML = html;
+    $("guestSkipBtn").classList.toggle("hidden", !(role==="solo" && (msg.phase==="result" || msg.phase==="draw")));
+    $("rematchBtn").classList.toggle("hidden", !(role==="solo" && isFinal));
+  }
+  $("guestSkipBtn").onclick = function(){ if(role==="solo") skipPhase(); };
+  $("rematchBtn").onclick = function(){ if(role==="solo") startGame(); };
+
+  /* ---- 育成タイミングゲージ ---- */
+  function setTrainButtons(enabled){
+    ["trainPow","trainSpd","trainTec"].forEach(function(id){ $(id).disabled = !enabled; });
+  }
+  function pressTrain(stat){
+    var phase = role==="host" && H ? H.phase : G.phase;
+    if(phase!=="training" || G.gauge.active) return;
+    if(Date.now() < G.gauge.cooldownUntil) return;
+    var g = G.gauge;
+    g.active = true; g.stat = stat;
+    g.target = 22 + Math.random()*56;
+    g.startAt = performance.now(); g.pos = 0;
+    if(role!=="host"){
+      $("zoneOk").style.left = (g.target-18)+"%"; $("zoneOk").style.width = "36%";
+      $("zoneGood").style.left = (g.target-10)+"%"; $("zoneGood").style.width = "20%";
+      $("zonePerfect").style.left = (g.target-4)+"%"; $("zonePerfect").style.width = "8%";
+      setTrainButtons(false);
+      $("trainStopBtn").disabled = false;
+      $("trainLog").textContent = TRAIN_INFO[stat].icon + " " + TRAIN_INFO[stat].label +
+        "中…赤いゾーンの中心で止めよう！";
+    }
+    gaugeLoop();
+  }
+  function gaugeLoop(){
+    var g = G.gauge;
+    if(!g.active) return;
+    var t = (performance.now()-g.startAt) % 3200;
+    g.pos = t<1600 ? t/16 : 100-(t-1600)/16;
+    if(role!=="host") $("gaugeMarker").style.left = g.pos + "%";
+    g.raf = requestAnimationFrame(gaugeLoop);
+  }
+  function pressTrainStop(){
+    var g = G.gauge;
+    if(!g.active) return;
+    var diff = Math.abs(g.pos-g.target);
+    var quality = diff<=4 ? "perfect" : diff<=10 ? "good" : diff<=18 ? "ok" : "miss";
+    stopGauge();
+    g.cooldownUntil = Date.now()+600;
+    if(role!=="host"){
+      $("trainStopBtn").disabled = true;
+      setTimeout(function(){
+        if(G.phase==="training" && !G.gauge.active) setTrainButtons(true);
+      }, 600);
+    }
+    localAction({kind:"train", stat:g.stat, quality:quality});
+  }
+  function stopGauge(){
+    G.gauge.active = false;
+    cancelAnimationFrame(G.gauge.raf);
+  }
+  $("trainPow").onclick = function(){ pressTrain("pow"); };
+  $("trainSpd").onclick = function(){ pressTrain("spd"); };
+  $("trainTec").onclick = function(){ pressTrain("tec"); };
+  $("trainStopBtn").addEventListener("pointerdown", function(e){ e.preventDefault(); pressTrainStop(); });
+  $("trainGauge").addEventListener("pointerdown", function(e){ e.preventDefault(); pressTrainStop(); });
+
+  /* ---- 瓦割り：連打（数回で1枚） ---- */
+  function renderTile(){
+    $("tileCount").textContent = G.tilesBroken;
+    $("tileNeed").textContent = "1枚に" + G.hitsNeeded + "回";
+    $("tileLeft").textContent = G.hitsNeeded - G.tileHits;
+    $("crackFill").style.width = (G.tileHits/G.hitsNeeded*100) + "%";
+    var frac = G.tileHits/G.hitsNeeded;
+    $("tileStack").style.transform = "scale(" + (1-frac*0.08) + ") rotate(" + (frac*2-1) + "deg)";
+  }
+  $("tileArea").addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    if(G.phase!=="tile") return;
+    G.tileHits++;
+    if(G.tileHits>=G.hitsNeeded){
+      G.tilesBroken++; G.tileHits = 0;
+      if(navigator.vibrate) navigator.vibrate(60);
+    } else if(navigator.vibrate) navigator.vibrate(12);
+    renderTile();
+    localAction({kind:"tap"});
+  });
+  $("tileArea").addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  /* ---- 長距離走：縦スワイプ ---- */
+  function renderRun(){
+    $("runDist").textContent = Math.floor(G.distance);
+    $("runSwipeCount").textContent = G.swipes;
+  }
+  function registerSwipe(dir){
+    if(G.phase!=="run" && role!=="host") return;
+    if(dir!=="U" && dir!=="D") return;
+    var factor = 1;
+    if(G.lastDir) factor = (G.lastDir!==dir) ? 1.15 : 0.85;
+    G.lastDir = dir;
+    G.swipes++;
+    G.distance += (1.6 + G.ownStats.spd*0.045) * factor;
+    renderRun();
+    localAction({kind:"swipe", dir:dir});
+  }
+  (function(){
+    var area = $("swipeArea"), start = null;
+    area.addEventListener("pointerdown", function(e){
+      e.preventDefault();
+      start = {x:e.clientX, y:e.clientY, id:e.pointerId};
+      try{ area.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    area.addEventListener("pointermove", function(e){
+      if(!start || e.pointerId!==start.id) return;
+      var dx = e.clientX-start.x, dy = e.clientY-start.y;
+      if(Math.abs(dy) >= 45 && Math.abs(dy) >= Math.abs(dx)){
+        registerSwipe(dy>0 ? "D" : "U");
+        start = {x:e.clientX, y:e.clientY, id:e.pointerId};
+      }
+    });
+    function end(e){ if(start && e.pointerId===start.id) start = null; }
+    area.addEventListener("pointerup", end);
+    area.addEventListener("pointercancel", end);
+    area.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  })();
+
+  /* ---- 障害物競走：ゴールあり・加速／減速 ---- */
+  function startHurdle(){
+    var hz = G.hurdle;
+    hz.active = true; hz.finished = false;
+    hz.dist = 0; hz.idx = 0;
+    hz.base = 4.5 + G.ownStats.tec*0.035 + G.ownStats.spd*0.015;
+    hz.speed = hz.base;
+    hz.lastAt = performance.now(); hz.lastSend = 0;
+    var tol = 0.35 + G.ownStats.tec*0.006;
+    var zone = $("hurdleZone");
+    var centerLeft = 14 + (1.2/9)*78;
+    var half = (tol/9)*78;
+    zone.style.left = (centerLeft-half) + "%";
+    zone.style.width = (half*2) + "%";
+    $("runnerEl").className = "";
+    $("hurdleJudge").textContent = "障害物が黄色ゾーンに入ったらジャンプ！";
+    hurdleLoop();
+  }
+  function hurdleLoop(){
+    var hz = G.hurdle;
+    if(!hz.active) return;
+    var now = performance.now();
+    var dt = clamp((now-hz.lastAt)/1000, 0, 0.1);
+    hz.lastAt = now;
+    if(!hz.finished){
+      if(hz.speed>hz.base) hz.speed = Math.max(hz.base, hz.speed-0.25*dt);
+      else if(hz.speed<hz.base) hz.speed = Math.min(hz.base, hz.speed+0.8*dt);
+      hz.dist += hz.speed*dt;
+      // 跳ばずに障害物に到達したら引っかかる
+      if(hz.idx<HURDLE_POS.length && HURDLE_POS[hz.idx]-hz.dist <= 0.15){
+        applyHurdleResult("miss", "💥 引っかかった…減速！");
+      }
+      if(hz.dist>=HURDLE_GOAL){
+        hz.dist = HURDLE_GOAL; hz.finished = true;
+        $("hurdleJudge").textContent = "🏁 ゴール！";
+        sendHurdleProgress(null);
+        if(navigator.vibrate) navigator.vibrate([80,40,120]);
+      } else if(now-hz.lastSend > 200){
+        hz.lastSend = now;
+        sendHurdleProgress(null);
+      }
+    }
+    renderHurdle();
+    hz.raf = requestAnimationFrame(hurdleLoop);
+  }
+  function renderHurdle(){
+    var hz = G.hurdle;
+    $("hurdleDist").textContent = Math.floor(hz.dist);
+    $("hurdleSpeed").textContent = Math.round(hz.speed*3.6);
+    $("hurdleNow").textContent = Math.min(hz.idx, HURDLE_POS.length);
+    $("goalFill").style.width = (hz.dist/HURDLE_GOAL*100) + "%";
+    if(hz.idx<HURDLE_POS.length){
+      var d = HURDLE_POS[hz.idx]-hz.dist;
+      $("hurdleEl").style.left = clamp(14 + (d/9)*78, 8, 96) + "%";
+      $("hurdleEl").style.opacity = d>9.5 ? "0.25" : "1";
+    } else {
+      $("hurdleEl").style.opacity = "0";
+    }
+  }
+  function sendHurdleProgress(result){
+    localAction({kind:"hurdleProgress", distance:G.hurdle.dist,
+                 speed:G.hurdle.speed, result:result});
+  }
+  function applyHurdleResult(result, text){
+    var hz = G.hurdle;
+    if(result==="perfect") hz.speed = Math.min(hz.base+3, hz.speed+1.2);
+    else if(result==="good") hz.speed = Math.min(hz.base+3, hz.speed+0.3);
+    else hz.speed = Math.max(2.5, hz.speed*0.55);
+    hz.idx++;
+    $("hurdleJudge").textContent = text;
+    var runner = $("runnerEl");
+    runner.className = result==="miss" ? "crash" : "jump";
+    setTimeout(function(){ runner.className = ""; }, 480);
+    if(navigator.vibrate) navigator.vibrate(result==="miss" ? [80,40,80] : 50);
+    sendHurdleProgress(result);
+  }
+  function pressJump(){
+    var hz = G.hurdle;
+    if(G.phase!=="hurdle" || !hz.active || hz.finished) return;
+    if(hz.idx>=HURDLE_POS.length) return;
+    var d = HURDLE_POS[hz.idx]-hz.dist;
+    if(d>4.5){ $("hurdleJudge").textContent = "まだ早い…黄色ゾーンまで待って"; return; }
+    var diff = Math.abs(d-1.2);
+    var perfectTol = 0.35 + G.ownStats.tec*0.006;
+    if(diff<=perfectTol) applyHurdleResult("perfect", "🌟 ジャスト！加速！");
+    else if(diff<=perfectTol+0.8) applyHurdleResult("good", "👍 クリア！少し加速");
+    else applyHurdleResult("miss", d>1.2 ? "😖 早すぎて引っかかった…減速" : "😖 遅れて引っかかった…減速");
+  }
+  function stopHurdle(){
+    G.hurdle.active = false;
+    cancelAnimationFrame(G.hurdle.raf);
+  }
+  $("jumpBtn").addEventListener("pointerdown", function(e){ e.preventDefault(); pressJump(); });
+  $("hurdleTrack").addEventListener("pointerdown", function(e){ e.preventDefault(); pressJump(); });
+
+  /* ---- 幅跳び：踏切＋角度の2段タイミング ---- */
+  function startLongjump(){
+    var lj = G.lj;
+    lj.active = true; lj.attempt = 0; lj.best = 0;
+    $("ljBest").textContent = "-";
+    $("ljBoard").style.left = "80%";
+    $("ljSand").style.left = "82%";
+    // 角度ゲージのゾーン（40〜48°がベスト、ゲージは0〜70°）
+    $("ljZoneGood").style.left = (34/70*100)+"%"; $("ljZoneGood").style.width = (20/70*100)+"%";
+    $("ljZonePerfect").style.left = (40/70*100)+"%"; $("ljZonePerfect").style.width = (8/70*100)+"%";
+    nextLongjumpAttempt(500);
+  }
+  function nextLongjumpAttempt(delay){
+    var lj = G.lj;
+    if(!lj.active) return;
+    if(lj.attempt>=3){
+      lj.stage = "done";
+      $("ljJudge").textContent = "🏁 3回終了！ベスト " + lj.best.toFixed(2) + "m";
+      $("ljBtn").disabled = true;
+      return;
+    }
+    lj.stage = "wait";
+    $("ljAttempt").textContent = String(lj.attempt+1);
+    $("ljBtn").textContent = "🦘 ジャンプ！";
+    $("ljBtn").disabled = true;
+    $("ljJudge").textContent = "助走中…白い踏切板のところでジャンプ！";
+    $("ljRunner").style.left = "5%";
+    setTimeout(function(){
+      if(!lj.active || G.phase!=="longjump") return;
+      lj.stage = "approach";
+      lj.startAt = performance.now();
+      $("ljBtn").disabled = false;
+      ljLoop();
+    }, delay);
+  }
+  function ljLoop(){
+    var lj = G.lj;
+    if(!lj.active) return;
+    var now = performance.now();
+    if(lj.stage==="approach"){
+      var p = (now-lj.startAt)/2600;
+      $("ljRunner").style.left = (5 + p*83) + "%";
+      if(p>=1){ judgeLongjumpJump(88); return; }
+    } else if(lj.stage==="angle"){
+      var a = (now-lj.startAt)/1400*70;
+      $("ljMarker").style.left = clamp(a/70*100,0,100) + "%";
+      if(a>=70){ judgeLongjumpAngle(70); return; }
+    } else return;
+    lj.raf = requestAnimationFrame(ljLoop);
+  }
+  function judgeLongjumpJump(pos){
+    var lj = G.lj;
+    var diff = Math.abs(pos-80);
+    lj.jumpQuality = diff<=3 ? "perfect" : diff<=7 ? "good" : diff<=13 ? "ok" : "miss";
+    lj.stage = "angle";
+    lj.startAt = performance.now();
+    $("ljJudge").textContent = "角度を44°付近で止めよう！";
+    $("ljBtn").textContent = "📐 角度を決める！";
+    $("ljMarker").style.left = "0%";
+    ljLoop();
+  }
+  function judgeLongjumpAngle(angle){
+    var lj = G.lj;
+    lj.stage = "wait";
+    lj.attempt++;
+    $("ljBtn").disabled = true;
+    $("ljJudge").textContent = "計測中…";
+    localAction({kind:"longjump", jumpQuality:lj.jumpQuality, angle:angle});
+    setTimeout(function(){ nextLongjumpAttempt(400); }, 900);
+  }
+  function pressLongjump(){
+    var lj = G.lj;
+    if(G.phase!=="longjump" || !lj.active) return;
+    var now = performance.now();
+    if(lj.stage==="approach"){
+      cancelAnimationFrame(lj.raf);
+      judgeLongjumpJump(5 + (now-lj.startAt)/2600*83);
+    } else if(lj.stage==="angle"){
+      cancelAnimationFrame(lj.raf);
+      judgeLongjumpAngle(clamp((now-lj.startAt)/1400*70, 0, 70));
+    }
+  }
+  function stopLongjump(){
+    G.lj.active = false;
+    cancelAnimationFrame(G.lj.raf);
+  }
+  $("ljBtn").addEventListener("pointerdown", function(e){ e.preventDefault(); pressLongjump(); });
+  $("ljTrack").addEventListener("pointerdown", function(e){ e.preventDefault(); pressLongjump(); });
+
+  /* ---- ハンマー投げ：回転タイミング ---- */
+  function startHammer(){
+    var hm = G.hammer;
+    hm.active = true; hm.attempt = 0; hm.best = 0; hm.spinning = false;
+    $("hammerBest").textContent = "-";
+    nextHammerThrow(500);
+  }
+  function nextHammerThrow(delay){
+    var hm = G.hammer;
+    if(!hm.active) return;
+    if(hm.attempt>=3){
+      hm.spinning = false;
+      $("hammerJudge").textContent = "🏁 3投終了！ベスト " + hm.best.toFixed(2) + "m";
+      $("hammerBtn").disabled = true;
+      return;
+    }
+    $("hammerAttempt").textContent = String(hm.attempt+1);
+    $("hammerBtn").disabled = true;
+    $("hammerJudge").textContent = "回転中…🔨が🎯の方向に来たら離す！";
+    setTimeout(function(){
+      if(!hm.active || G.phase!=="hammer") return;
+      hm.spinning = true;
+      hm.startAt = performance.now();
+      $("hammerBtn").disabled = false;
+      hammerLoop();
+    }, delay);
+  }
+  function hammerLoop(){
+    var hm = G.hammer;
+    if(!hm.active || !hm.spinning) return;
+    var speed = 180 + hm.attempt*60; // 度/秒
+    hm.angle = (performance.now()-hm.startAt)/1000*speed;
+    $("hammerNeedle").style.transform = "rotate(" + hm.angle + "deg)";
+    hm.raf = requestAnimationFrame(hammerLoop);
+  }
+  function pressHammer(){
+    var hm = G.hammer;
+    if(G.phase!=="hammer" || !hm.active || !hm.spinning) return;
+    hm.spinning = false;
+    cancelAnimationFrame(hm.raf);
+    var a = hm.angle % 360;
+    var deviation = Math.min(a, 360-a);
+    hm.attempt++;
+    $("hammerBtn").disabled = true;
+    $("hammerJudge").textContent = "計測中…";
+    localAction({kind:"hammer", deviation:deviation});
+    setTimeout(function(){ nextHammerThrow(400); }, 900);
+  }
+  function stopHammer(){
+    G.hammer.active = false;
+    G.hammer.spinning = false;
+    cancelAnimationFrame(G.hammer.raf);
+  }
+  $("hammerBtn").addEventListener("pointerdown", function(e){ e.preventDefault(); pressHammer(); });
+  $("hammerCircle").addEventListener("pointerdown", function(e){ e.preventDefault(); pressHammer(); });
+
+  /* ---- キーボード（PC／ホスト参加） ---- */
+  window.addEventListener("keydown", function(e){
+    if(e.repeat) return;
+    var key = e.key.toLowerCase();
+    var phase = role==="host" && H ? H.phase : G.phase;
+    if(phase==="training"){
+      if(["1","2","3"].indexOf(key)>=0){
+        pressTrain(["pow","spd","tec"][+key-1]);
+      } else if(key===" "){
+        e.preventDefault(); pressTrainStop();
+      }
+    } else if(phase==="tile" && (key===" " || key==="enter")){
+      e.preventDefault();
+      if(role!=="host"){
+        G.tileHits++;
+        if(G.tileHits>=G.hitsNeeded){ G.tilesBroken++; G.tileHits = 0; }
+        renderTile();
+      }
+      localAction({kind:"tap"});
+    } else if(phase==="run" && (key==="arrowup"||key==="w"||key==="arrowdown"||key==="s")){
+      e.preventDefault();
+      var dir = (key==="arrowup"||key==="w") ? "U" : "D";
+      if(role==="host") localAction({kind:"swipe", dir:dir});
+      else registerSwipe(dir);
+    } else if(phase==="hurdle" && (key===" " || key==="arrowup" || key==="w")){
+      e.preventDefault();
+      if(role==="host") localAction({kind:"hurdleJump"});
+      else pressJump();
+    } else if((phase==="longjump" || phase==="hammer") && key===" "){
+      e.preventDefault();
+      if(role==="host") localAction({kind:"simulateAttempt"});
+      else if(phase==="longjump") pressLongjump();
+      else pressHammer();
+    }
+  });
+
+  /* ================= 入口 ================= */
+  $("hostBtn").onclick = startHost;
+  $("soloBtn").onclick = startSolo;
+  try{ $("soloName").value = localStorage.getItem("train-name") || ""; }catch(e){}
+  $("joinBtn").onclick = function(){
+    var code = $("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==6){ toast("部屋コードは6文字です"); return; }
+    openGuest(code);
+  };
+  if(joinRoom) openGuest(joinRoom);
+})();
+</script>
+<script id="portal-menu-script">
+(function(){
+  var menuEl = document.getElementById("portalMenu");
+  if(menuEl){
+    var dimTimer = null;
+    function armDim(){
+      menuEl.classList.remove("portal-dim");
+      clearTimeout(dimTimer);
+      dimTimer = setTimeout(function(){ if(!menuEl.open) menuEl.classList.add("portal-dim"); }, 2500);
+    }
+    ["pointerdown", "touchstart", "keydown"].forEach(function(ev){
+      document.addEventListener(ev, armDim, {passive: true});
+    });
+    menuEl.addEventListener("toggle", armDim);
+    armDim();
+  }
+  "use strict";
+  var menu = document.getElementById("portalMenu");
+  var bigBtn = document.getElementById("portalBigBtn");
+  var fsBtn = document.getElementById("portalFsBtn");
+  var note = document.getElementById("portalMenuNote");
+  if(!menu) return;
+  function setBig(on){
+    document.documentElement.classList.toggle("portal-big", on);
+    if(bigBtn){
+      bigBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      bigBtn.firstChild.textContent = on ? "画面サイズを戻す " : "ゲーム画面を大きく ";
+    }
+  }
+  if(bigBtn) bigBtn.addEventListener("click", function(){
+    setBig(!document.documentElement.classList.contains("portal-big"));
+    menu.removeAttribute("open");
+  });
+  var fsViaMenu = false;
+  if(fsBtn) fsBtn.addEventListener("click", function(){
+    menu.removeAttribute("open");
+    if(document.fullscreenElement){
+      if(document.exitFullscreen) document.exitFullscreen();
+      return;
+    }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(!req){
+      if(note) note.textContent = "この端末・ブラウザでは全画面表示が使えません。「ゲーム画面を大きく」を使ってね。";
+      menu.setAttribute("open", "");
+      return;
+    }
+    fsViaMenu = true;
+    setBig(true);
+    try{
+      var p = req.call(el);
+      if(p && p.catch) p.catch(function(){ fsViaMenu = false; });
+    }catch(e){ fsViaMenu = false; }
+  });
+  document.addEventListener("fullscreenchange", function(){
+    if(!document.fullscreenElement && fsViaMenu){ fsViaMenu = false; setBig(false); }
+  });
+  document.addEventListener("click", function(e){
+    if(menu.hasAttribute("open") && !menu.contains(e.target)) menu.removeAttribute("open");
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape") menu.removeAttribute("open");
+  });
+  // QRコード・参加コードはゲーム開始で自動的にたたむ（手動開閉も可）
+  var foldBodies = [];
+  function makeFold(body, label){
+    if(!body || body.dataset.portalFold) return;
+    body.dataset.portalFold = "1";
+    body.classList.add("portal-fold-body");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "portal-fold-toggle";
+    btn.setAttribute("aria-expanded", "true");
+    btn.textContent = label + "をたたむ";
+    btn.addEventListener("click", function(){
+      var folded = body.classList.toggle("portal-folded");
+      btn.setAttribute("aria-expanded", folded ? "false" : "true");
+      btn.textContent = label + (folded ? "を表示" : "をたたむ");
+    });
+    body.parentNode.insertBefore(btn, body);
+    foldBodies.push({body: body, btn: btn, label: label});
+  }
+  function wrapChildren(el, label){
+    if(!el) return;
+    var body = document.createElement("div");
+    while(el.firstChild) body.appendChild(el.firstChild);
+    el.appendChild(body);
+    makeFold(body, label);
+  }
+  wrapChildren(document.getElementById("inviteCard"), "QRコード・参加コード");
+  (function(){
+    var box = document.getElementById("inviteBox");
+    if(!box) return;
+    var label = document.getElementById("roomCodeLabel");
+    var code = document.getElementById("roomCodeText");
+    if(label && code && box.parentNode === label.parentNode){
+      var body = document.createElement("div");
+      box.parentNode.insertBefore(body, label);
+      body.appendChild(label); body.appendChild(code); body.appendChild(box);
+      makeFold(body, "部屋コード・参加リンク");
+    }else{
+      wrapChildren(box, "参加リンク");
+    }
+  })();
+  (function(){
+    var qr = document.getElementById("qrBox");
+    if(!qr || document.getElementById("inviteCard") || document.getElementById("qrOverlay")) return; // partyはカードごと、お絵描きは専用オーバーレイ
+    var body = document.createElement("div");
+    var parent = qr.parentNode;
+    var label = qr.previousElementSibling;
+    parent.insertBefore(body, label && label.classList.contains("small") ? label : qr);
+    if(label && label.classList.contains("small")) body.appendChild(label);
+    body.appendChild(qr);
+    var code = document.getElementById("roomCodeText");
+    if(code) body.appendChild(code);
+    var copy = document.getElementById("copyBtn");
+    if(copy && copy.parentNode) body.appendChild(copy.parentNode);
+    makeFold(body, "QRコード・部屋コード");
+  })();
+  function foldAll(){
+    foldBodies.forEach(function(f){
+      f.body.classList.add("portal-folded");
+      f.btn.setAttribute("aria-expanded", "false");
+      f.btn.textContent = f.label + "を表示";
+    });
+  }
+  ["startGameBtn", "startBtn"].forEach(function(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){ setTimeout(foldAll, 400); });
+  });
+  // ゲーム開始で自動的に大画面、ロビーに戻ると自動的に通常サイズ
+  function autoBig(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){
+      if(window.innerWidth <= 640 && location.pathname.indexOf("paint") >= 0) return;
+      setTimeout(function(){ setBig(true); }, 450);
+    });
+  }
+  function autoSmall(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){ setTimeout(function(){ setBig(false); }, 450); });
+  }
+  ["startGameBtn", "startBtn", "soloBtn", "start", "localBtn"].forEach(autoBig);
+  ["leaveBtn", "rematchBtn"].forEach(autoSmall);
+  var lobby = document.getElementById("lobbyView");
+  if(lobby && window.MutationObserver){
+    new MutationObserver(function(){
+      var visible = !lobby.classList.contains("hidden") && !lobby.hasAttribute("hidden");
+      if(visible) setBig(false);
+    }).observe(lobby, {attributes: true, attributeFilter: ["class", "hidden"]});
+  }
+  var overlayTitle = document.getElementById("overlayTitle");
+  if(overlayTitle && window.MutationObserver){
+    new MutationObserver(function(){
+      var t = overlayTitle.textContent || "";
+      if(t.indexOf("終了") >= 0 || t.indexOf("結果") >= 0 || t.indexOf("優勝") >= 0 || t.indexOf("待っています") >= 0){
+        setTimeout(function(){ setBig(false); }, 1500);
+      }
+    }).observe(overlayTitle, {childList: true, characterData: true, subtree: true});
+  }
+  var resultBanner = document.querySelector(".result-banner");
+  if(resultBanner && window.MutationObserver){
+    new MutationObserver(function(){
+      if(resultBanner.textContent.trim()) setTimeout(function(){ setBig(false); }, 1500);
+    }).observe(resultBanner, {childList: true, characterData: true, subtree: true});
+  }
+  var statusText = document.getElementById("statusText");
+  if(statusText && window.MutationObserver){
+    var bigDone = false;
+    new MutationObserver(function(){
+      var t = statusText.textContent || "";
+      if(t.indexOf("勝ち") >= 0 || t.indexOf("引き分け") >= 0 || t.indexOf("対局終了") >= 0){
+        bigDone = false;
+        setTimeout(function(){ setBig(false); }, 1200);
+      } else if(!bigDone && (t.indexOf("番です") >= 0)){
+        bigDone = true;
+        setBig(true);
+        foldAll();
+      }
+    }).observe(statusText, {childList: true, characterData: true, subtree: true});
+  }
+
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3165 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="QRコードや参加コードでみんなが参加できる、早押しクイズとお絵描き当てが遊べるパーティーゲーム。ホストの画面がゲームマスターになります。" />
+    <link rel="icon" href="data:," />
+    <title>パーティーゲーム（QRコードで参加） | みんなの遊び場</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="room-bridge.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9e6f7;
+        --surface: #ffffff;
+        --surface-2: #f1eefc;
+        --ink: #241d4d;
+        --ink-soft: #5d5685;
+        --line: #d5cff0;
+        --accent: #5b2ee5;
+        --accent-ink: #ffffff;
+        --ok: #1d9e57;
+        --ok-ink: #11703c;
+        --warn: #d98a16;
+        --warn-ink: #8a5a08;
+        --danger: #d92b3a;
+        --shadow: 0 16px 36px rgba(36, 29, 77, 0.16);
+        --radius: 18px;
+        --tile0: #e21b3c; --tile1: #1368ce; --tile2: #d89e00; --tile3: #26890c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171233;
+          --surface: #241d4d;
+          --surface-2: #2e2560;
+          --ink: #f2efff;
+          --ink-soft: #b9b2e0;
+          --line: #453a82;
+          --accent: #8b6bff;
+          --accent-ink: #ffffff;
+          --ok-ink: #6fe3a1;
+          --warn-ink: #ffc46b;
+          --danger: #ff6b7a;
+          --shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input, select, textarea { font: inherit; }
+      button { min-height: 44px; cursor: pointer; }
+      button:disabled { opacity: .45; cursor: default; }
+      [hidden] { display: none !important; }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 52px; }
+      header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 16px; }
+      .logo-shapes { display: flex; gap: 4px; }
+      .logo-shapes span { width: 22px; height: 22px; display: grid; place-items: center; color: #fff; font-size: 12px; border-radius: 6px; }
+      .logo-shapes span:nth-child(1) { background: var(--tile0); }
+      .logo-shapes span:nth-child(2) { background: var(--tile1); }
+      .logo-shapes span:nth-child(3) { background: var(--tile2); }
+      .logo-shapes span:nth-child(4) { background: var(--tile3); }
+      header.top h1 { font-family: "M PLUS Rounded 1c", sans-serif; font-size: clamp(24px, 4.5vw, 34px); margin: 0; line-height: 1.15; }
+      header.top p { margin: 2px 0 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+      .conn-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 900; }
+      .status-dot { width: 11px; height: 11px; border-radius: 50%; background: #b9b2d9; flex: none; display: inline-block; }
+      .status-dot.ok { background: var(--ok); }
+      .status-dot.warn, .status-dot.waiting { background: var(--warn); }
+      .status-dot.trying { background: var(--accent); animation: pulse 1s infinite alternate; }
+      .status-dot.error { background: var(--danger); }
+      @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .status-dot.trying { animation: none; } }
+
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+      .lobby-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+      @media (max-width: 760px) { .lobby-grid { grid-template-columns: 1fr; } }
+      .card h2 { font-family: "M PLUS Rounded 1c", sans-serif; margin: 0 0 6px; font-size: 21px; }
+      .card .lead { margin: 0 0 16px; color: var(--ink-soft); font-size: 14px; font-weight: 700; line-height: 1.6; }
+      label.field { display: block; font-size: 13px; font-weight: 900; margin: 14px 0 6px; }
+      input[type="text"], select, textarea {
+        width: 100%; min-height: 48px; border: 2px solid var(--line); border-radius: 12px;
+        background: var(--surface-2); color: var(--ink); padding: 10px 14px; font-weight: 700;
+      }
+      textarea { min-height: 110px; line-height: 1.6; resize: vertical; }
+      input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      .code-input { text-transform: uppercase; letter-spacing: .35em; font-size: 22px; text-align: center; font-family: "M PLUS Rounded 1c", sans-serif; }
+      .btn {
+        border: 0; border-radius: 14px; padding: 12px 20px; font-weight: 900; font-size: 16px;
+        background: var(--surface-2); color: var(--ink); border: 2px solid var(--line);
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;
+      }
+      .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .btn.big { width: 100%; min-height: 58px; font-size: 18px; margin-top: 18px; font-family: "M PLUS Rounded 1c", sans-serif; }
+      .btn.small { min-height: 40px; padding: 7px 13px; font-size: 13px; border-radius: 11px; }
+      .btn.danger { color: var(--danger); }
+      .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+      .btn-row .btn { flex: 1; }
+      .error-box { background: #fde8ea; color: #8f1220; border: 1px solid #f3b3ba; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 700; line-height: 1.6; margin-top: 14px; }
+      @media (prefers-color-scheme: dark) { .error-box { background: #4a1620; color: #ffb3ba; border-color: #7a2432; } }
+      .avatar-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+      .avatar-pick { width: 48px; height: 48px; border-radius: 14px; border: 3px solid transparent; color: #fff; font-size: 20px; font-weight: 900; display: grid; place-items: center; padding: 0; }
+      .avatar-pick.selected { border-color: var(--ink); transform: scale(1.08); }
+      .howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+      @media (max-width: 760px) { .howto { grid-template-columns: 1fr; } }
+      .howto .step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+      .howto .num { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 900; margin-bottom: 8px; }
+      .howto h3 { margin: 0 0 4px; font-size: 15px; }
+      .howto p { margin: 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; line-height: 1.6; }
+      .mode-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+      @media (max-width: 760px) { .mode-intro { grid-template-columns: 1fr; } }
+      .mode-intro .step h3 { font-family: "M PLUS Rounded 1c", sans-serif; font-size: 17px; }
+
+      .room-grid { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
+      @media (max-width: 920px) { .room-grid { grid-template-columns: 1fr; } }
+      .stage-card { padding: 0; overflow: hidden; }
+      .stage-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px 12px; }
+      .phase-label { font-family: "M PLUS Rounded 1c", sans-serif; font-size: 18px; font-weight: 800; }
+      .round-label { color: var(--ink-soft); font-weight: 900; font-size: 13px; background: var(--surface-2); border-radius: 999px; padding: 5px 12px; }
+      .answered-label { margin-left: auto; font-weight: 900; font-size: 14px; color: var(--ink-soft); }
+      .timer-wrap { display: flex; align-items: center; gap: 12px; padding: 0 20px 14px; }
+      .timer-num { font-family: "M PLUS Rounded 1c", sans-serif; font-size: 30px; font-weight: 800; min-width: 52px; text-align: center; }
+      .timer-num.urgent { color: var(--danger); }
+      .timer-bar { flex: 1; height: 14px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+      .timer-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .2s linear; }
+      .timer-fill.urgent { background: var(--danger); }
+      .stage-body { padding: 6px 20px 22px; }
+      .question-text { font-family: "M PLUS Rounded 1c", sans-serif; font-size: clamp(24px, 4.6vw, 40px); font-weight: 800; line-height: 1.35; text-align: center; margin: 14px 0 22px; overflow-wrap: anywhere; }
+      .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } .tiles.compact { grid-template-columns: 1fr 1fr; } }
+      .tile {
+        border: 0; border-radius: 16px; color: #fff; min-height: 92px; padding: 16px 18px;
+        display: flex; align-items: center; gap: 14px; text-align: left; font-size: clamp(17px, 2.6vw, 23px); font-weight: 900; line-height: 1.35;
+        box-shadow: 0 6px 0 rgba(0,0,0,.22); overflow-wrap: anywhere;
+      }
+      .tile .shape { font-size: 30px; flex: none; }
+      .tile.t0 { background: var(--tile0); } .tile.t1 { background: var(--tile1); }
+      .tile.t2 { background: var(--tile2); } .tile.t3 { background: var(--tile3); }
+      .tile:not(:disabled):active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,.22); }
+      .tile.dim { opacity: .32; }
+      .tile.mine { outline: 5px solid var(--ink); outline-offset: 2px; }
+      .tile .dist { margin-left: auto; flex: none; background: rgba(0,0,0,.32); border-radius: 999px; padding: 4px 12px; font-size: 15px; }
+      .stage-msg { text-align: center; padding: 34px 10px; }
+      .stage-msg .big { font-family: "M PLUS Rounded 1c", sans-serif; font-size: clamp(24px, 4.5vw, 36px); font-weight: 800; margin: 0 0 10px; line-height: 1.4; }
+      .stage-msg p { color: var(--ink-soft); font-weight: 700; margin: 0; line-height: 1.7; }
+      .result-banner { text-align: center; border-radius: 16px; padding: 18px; margin-bottom: 18px; font-family: "M PLUS Rounded 1c", sans-serif; font-size: clamp(20px, 3.6vw, 28px); font-weight: 800; }
+      .result-banner.good { background: #d9f5e3; color: #0d5c30; }
+      .result-banner.bad { background: #fde8ea; color: #8f1220; }
+      .result-banner.info { background: var(--surface-2); color: var(--ink); }
+      @media (prefers-color-scheme: dark) {
+        .result-banner.good { background: #123d24; color: #6fe3a1; }
+        .result-banner.bad { background: #4a1620; color: #ffb3ba; }
+      }
+      .ranking { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; }
+      .ranking li { display: flex; align-items: center; gap: 12px; background: var(--surface-2); border-radius: 14px; padding: 10px 14px; font-weight: 900; }
+      .ranking li.me { outline: 3px solid var(--accent); }
+      .ranking .rank { font-family: "M PLUS Rounded 1c", sans-serif; font-size: 18px; min-width: 34px; }
+      .ranking .delta { color: var(--ok-ink); font-size: 13px; }
+      .ranking .score { margin-left: auto; font-family: "M PLUS Rounded 1c", sans-serif; font-size: 18px; }
+      .avatar { width: 38px; height: 38px; border-radius: 12px; color: #fff; display: grid; place-items: center; font-size: 17px; font-weight: 900; flex: none; }
+      .avatar.small { width: 32px; height: 32px; font-size: 14px; border-radius: 10px; }
+      .podium { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin: 26px 0 6px; }
+      .podium .place { text-align: center; width: min(30%, 170px); }
+      .podium .who { font-weight: 900; overflow-wrap: anywhere; margin: 8px 0 2px; }
+      .podium .pts { color: var(--ink-soft); font-weight: 900; font-size: 14px; margin-bottom: 10px; }
+      .podium .block { border-radius: 14px 14px 0 0; color: #fff; font-family: "M PLUS Rounded 1c", sans-serif; font-size: 34px; font-weight: 800; display: grid; place-items: center; }
+      .podium .p1 .block { height: 132px; background: #d89e00; }
+      .podium .p2 .block { height: 96px; background: #7d8aa0; }
+      .podium .p3 .block { height: 68px; background: #b06a35; }
+      .podium .avatar { margin: 0 auto; width: 52px; height: 52px; font-size: 24px; border-radius: 16px; }
+      .host-controls { display: flex; gap: 10px; flex-wrap: wrap; padding: 16px 20px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+      .host-controls .btn { flex: 1; min-width: 130px; }
+      .host-controls .label { width: 100%; font-size: 12px; font-weight: 900; color: var(--ink-soft); letter-spacing: .08em; }
+
+      .side { display: grid; gap: 18px; }
+      .side .card { padding: 18px; }
+      .side h2 { font-size: 17px; }
+      .invite-code { font-family: "M PLUS Rounded 1c", sans-serif; font-size: clamp(40px, 9vw, 54px); font-weight: 800; letter-spacing: .18em; text-align: center; margin: 8px 0 2px; text-transform: uppercase; }
+      .invite-sub { text-align: center; color: var(--ink-soft); font-weight: 900; font-size: 13px; margin: 0 0 12px; }
+      .qr-box { display: grid; place-items: center; background: #fff; border-radius: 16px; padding: 16px; margin: 0 auto 12px; width: fit-content; max-width: 100%; }
+      .qr-box img, .qr-box canvas { max-width: 100%; height: auto; }
+      .link-row { display: flex; gap: 8px; }
+      .link-row input { flex: 1; min-width: 0; font-size: 12px; min-height: 44px; }
+      .check-row { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 14px; padding: 10px 2px; cursor: pointer; min-height: 44px; }
+      .check-row input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+      details.fold { margin-top: 10px; }
+      details.fold summary { font-weight: 900; font-size: 13px; color: var(--ink-soft); cursor: pointer; padding: 10px 2px; min-height: 40px; }
+      .player-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .player-list li { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border-radius: 14px; padding: 8px 12px; font-weight: 900; }
+      .player-list li.offline { opacity: .5; }
+      .player-list .pname { overflow-wrap: anywhere; min-width: 0; }
+      .player-list .tag { font-size: 11px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--ink-soft); flex: none; }
+      .player-list .pscore { margin-left: auto; font-family: "M PLUS Rounded 1c", sans-serif; flex: none; }
+      .player-list .kick { min-height: 36px; min-width: 36px; padding: 4px 9px; font-size: 12px; border-radius: 10px; flex: none; }
+      .empty-note { color: var(--ink-soft); font-weight: 700; font-size: 14px; line-height: 1.7; margin: 10px 0 0; }
+      .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+      .mode-tab { border: 3px solid var(--line); background: var(--surface-2); border-radius: 16px; padding: 14px 10px; font-weight: 900; color: var(--ink); text-align: center; }
+      .mode-tab .mt-title { font-family: "M PLUS Rounded 1c", sans-serif; font-size: 17px; display: block; }
+      .mode-tab .mt-sub { font-size: 12px; color: var(--ink-soft); display: block; margin-top: 3px; line-height: 1.5; }
+      .mode-tab.selected { border-color: var(--accent); background: var(--surface); }
+      .setting-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+      .hint { font-size: 12px; color: var(--ink-soft); font-weight: 700; line-height: 1.6; margin: 6px 0 0; }
+      .route-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-weight: 900; font-size: 14px; }
+      .route-row .desc { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+      .route-state { margin-left: auto; font-size: 13px; flex: none; }
+      .route-state.ok { color: var(--ok-ink); } .route-state.error { color: var(--danger); } .route-state.warn { color: var(--warn-ink); }
+      .relay-dots { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+      .relay-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+      .relay-dots i.on { background: var(--ok); }
+      .conn-history { list-style: none; margin: 10px 0 0; padding: 0; max-height: 170px; overflow: auto; display: grid; gap: 7px; font-size: 13px; font-weight: 700; }
+      .conn-history li { display: flex; gap: 8px; align-items: baseline; }
+      .conn-history time { color: var(--ink-soft); font-size: 11px; flex: none; }
+      .conn-history .status-dot { width: 8px; height: 8px; position: relative; top: -1px; }
+      .diag-log { background: var(--surface-2); border-radius: 12px; padding: 12px; font-size: 11px; line-height: 1.6; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
+
+      .canvas-wrap { background: #fff; border-radius: 16px; border: 2px solid var(--line); overflow: hidden; }
+      canvas.draw { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; background: #fff; }
+      canvas.draw.drawable { cursor: crosshair; }
+      .draw-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+      .swatch { width: 40px; height: 40px; border-radius: 12px; border: 3px solid var(--line); padding: 0; flex: none; }
+      .swatch.selected { border-color: var(--ink); transform: scale(1.1); }
+      .width-btn { min-width: 48px; min-height: 44px; border-radius: 12px; border: 3px solid var(--line); background: var(--surface-2); display: grid; place-items: center; padding: 0 8px; }
+      .width-btn.selected { border-color: var(--ink); }
+      .width-btn i { background: var(--ink); border-radius: 999px; display: block; width: 26px; }
+      .topic-choices { display: grid; gap: 12px; margin-top: 6px; }
+      .topic-choice { min-height: 68px; font-size: 22px; font-family: "M PLUS Rounded 1c", sans-serif; border-radius: 16px; }
+      .drawer-banner { text-align: center; font-weight: 900; margin: 0 0 12px; font-size: 16px; }
+      .guess-area { margin-top: 16px; }
+      .guess-area h3 { margin: 0 0 10px; font-size: 15px; text-align: center; }
+      #toast {
+        position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg);
+        font-weight: 900; padding: 13px 22px; border-radius: 999px; opacity: 0; pointer-events: none;
+        transition: opacity .25s, transform .25s; z-index: 50; max-width: calc(100vw - 32px); text-align: center; font-size: 14px;
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      @media (prefers-reduced-motion: reduce) { #toast { transition: none; } .timer-fill { transition: none; } }
+    </style>
+  <style id="portal-theme">
+    /* ===== ポータル共通テーマ（index.html と統一） ===== */
+    :root{
+      --portal-bg:#0c1f1a; --portal-bg2:#123129; --portal-ink:#f7f2e3;
+      --portal-muted:rgba(247,242,227,.86); --portal-amber:#ffb02e;
+      --game-accent:#f07a2e; --game-accent2:#dd4c22;
+      --bg:transparent; --surface:#fffdf4; --surface-2:#f0ead8;
+      --ink:#21332b; --ink-soft:#43564c; --line:#e3dbc4;
+      --accent:#f07a2e; --accent-ink:#ffffff;
+      --radius:22px; --shadow:0 24px 60px rgba(0,0,0,.38);
+      --palette-bg:rgba(255,253,244,.93); --palette-border:rgba(33,51,43,.14);
+      --palette-fg:#21332b; --palette-dim:#6b7a70;
+      --card-bg:#fffdf4; --card-fg:#21332b; --card-dim:#5c6b62;
+      --input-border:rgba(33,51,43,.22);
+    }
+    body{
+      background:
+        radial-gradient(900px 520px at 85% -10%,rgba(255,176,46,.20),transparent 60%),
+        radial-gradient(800px 560px at -10% 20%,rgba(47,191,143,.18),transparent 60%),
+        linear-gradient(180deg,var(--portal-bg2),var(--portal-bg) 55%) !important;
+      color:var(--portal-ink);
+      font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+    }
+    ::selection{background:var(--portal-amber);color:#2b1608}
+    :focus-visible{outline:3px solid var(--portal-amber);outline-offset:3px}
+
+    /* 小さなメニューボタン（押して開く） */
+    .portal-menu{position:fixed;top:10px;left:10px;z-index:60;transition:opacity .45s ease}
+    .portal-menu>summary{list-style:none;cursor:pointer;width:40px;height:40px;border-radius:50%;
+      display:grid;place-items:center;background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      box-shadow:0 10px 26px rgba(0,0,0,.38);border:2px solid rgba(255,255,255,.35);
+      transition:transform .15s;-webkit-tap-highlight-color:transparent}
+    .portal-menu>summary::-webkit-details-marker{display:none}
+    .portal-menu>summary:hover{transform:translateY(-1px) scale(1.04)}
+    .portal-menu>summary svg{width:19px;height:19px}
+    .portal-menu.portal-dim{opacity:.28}
+    .portal-menu:hover,.portal-menu[open]{opacity:1}
+    .portal-menu[open]>summary{background:#21332b}
+    .portal-panel{position:absolute;top:56px;left:0;width:min(284px,86vw);
+      background:#fffdf4;color:#21332b;border-radius:20px;padding:16px;
+      box-shadow:0 24px 60px rgba(0,0,0,.42)}
+    .portal-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+    .portal-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+      background:linear-gradient(135deg,var(--game-accent),var(--game-accent2))}
+    .portal-mark svg{width:21px;height:21px}
+    .portal-panel-head b{display:block;line-height:1.35;font-size:15px}
+    .portal-panel-head span{display:block;font-size:12px;color:#5c6b62;line-height:1.4}
+    .portal-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+      font:inherit;font-weight:900;font-size:14.5px;text-align:left;cursor:pointer;text-decoration:none;
+      border:0;border-radius:999px;padding:12px 18px;margin-top:8px;color:#21332b;background:#f0ead8;
+      box-shadow:none;transition:transform .12s}
+    .portal-item:hover{transform:translateY(-1px)}
+    .portal-item.main{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;
+      box-shadow:0 8px 22px rgba(255,107,74,.32)}
+    .portal-item[aria-pressed="true"]{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));color:#fff}
+    .portal-note{font-size:12px;color:#5c6b62;line-height:1.6;margin:11px 2px 0}
+
+    /* 見出し・カード・ボタン・入力の統一 */
+    header.top{padding-left:58px;min-height:46px;align-content:center}
+    body > header{padding-inline:64px}
+    header.top h1, body > header h1{
+      font-family:inherit;font-weight:900;letter-spacing:.01em;color:var(--portal-ink)}
+    header.top p, body > header .lead{color:var(--portal-muted)}
+    .seal{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      border-radius:999px;padding:6px 14px;transform:none}
+    .card{background:#fffdf4;color:#21332b;border:0;border-radius:22px;
+      box-shadow:0 18px 44px rgba(0,0,0,.30)}
+    .card h2,.card h3,.howto h3,.step h3,.choice h2{color:#21332b}
+    .card p,.card li,.card label,.card .small,.card .hint,.card .empty-note,
+    .card .invite-sub,.card .field,.card .check{color:#3d5046;opacity:1}
+    .small{opacity:1}
+    input::placeholder,textarea::placeholder{color:#71837a;opacity:1}
+    .ghost{color:#21332b}
+    .portal-note{color:#43564c}
+    /* 白・クリーム地の上の文字は必ず濃く（同化防止） */
+    .status-bar,.conn-pill,.stage-card,.qr-card,.howto .step{color:#21332b}
+    #statusText{color:#21332b;font-weight:900}
+    #statusSub,.stage-msg p{color:#43564c}
+    .stage-msg .big,.question-text,.stage-head{color:#21332b}
+    .player-chip{color:#21332b}
+    .conn-pill{font-weight:900}
+    .tile.t2{color:#241a00}
+    .seal{color:#ffffff}
+    .stat,.stat small,#log li{color:#21332b}
+    .stat small{color:#43564c}
+    #toast{background:#21332b;color:#f7f2e3}
+    .actions button:disabled{color:rgba(247,242,227,.7);opacity:.6}
+    select,.pad button,#reset{background:#fffdf4;color:#21332b}
+    .portal-fold-toggle{width:100%;font:inherit;font-weight:900;font-size:13.5px;cursor:pointer;
+      border:0;border-radius:999px;padding:10px 16px;margin:0 0 10px;color:#21332b;background:#f0ead8}
+    .portal-fold-body.portal-folded{display:none}
+    .btn{border-radius:999px;transition:transform .15s,box-shadow .15s}
+    .btn:hover{transform:translateY(-1px)}
+    .btn.primary, .primary{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      border-color:transparent;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.28)}
+    button.sub{background:linear-gradient(135deg,#2fbf8f,#12705f);box-shadow:0 4px 0 #0c4a3e}
+    
+    input,select,textarea{border-radius:14px}
+    input:focus,select:focus,textarea:focus{outline:3px solid rgba(255,176,46,.65);outline-offset:1px}
+
+    /* メイク10・マインメイズの統一 */
+    :root{--panel:#fffdf4;--sub:#43564c;--sel:#21332b;--selt:#fffdf4;
+      --op:var(--game-accent);--opt:#ffffff;--ok:#6cc58f;--bad:#f08a78;
+      --fg:#f7f2e3;--muted:rgba(247,242,227,.86);--btn:#f0ead8}
+    main > .top h1, body > h1{color:var(--portal-ink);padding-left:58px}
+    body > h1{font-size:26px;font-weight:900;margin-top:8px}
+    .intro p, main > .lead{color:var(--portal-muted)}
+    .target, #msg{color:var(--portal-ink)}
+    #msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
+    .seg{border-color:rgba(247,242,227,.45)}
+    .seg button{color:var(--portal-ink)}
+    .seg button[aria-pressed="true"]{background:var(--portal-amber);color:#2b1608}
+    .acts button{color:var(--portal-ink);border-color:rgba(247,242,227,.45)}
+    .acts .next{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;border-color:transparent}
+    .go{background:linear-gradient(135deg,var(--portal-amber),#ff6b4a);color:#2b1608;border-color:transparent}
+    .bar, .help{color:var(--portal-muted)}
+    .bar b{color:var(--portal-ink)}
+    select, #reset, .pad button{color:#21332b}
+    #digbtn,#flagbtn,#scanbtn{color:#21332b !important;background:#f0ead8 !important;
+      border:0 !important;border-radius:999px !important}
+    .mine-actions{display:flex;gap:8px;width:min(96vw,460px);flex:none}
+    .mine-actions button{flex:1;width:auto !important;height:46px !important;padding:0 4px}
+
+    /* お絵描き画面の統一 */
+    #palette{border-radius:22px;border:1px solid var(--palette-border);
+      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      box-shadow:0 18px 44px rgba(0,0,0,.28)}
+    .qr-card{border-radius:24px}
+    #copyBtn,#joinBtn{background:linear-gradient(135deg,var(--game-accent),var(--game-accent2));
+      color:#fff;border-radius:999px;font-weight:900}
+
+    /* PCではゲーム画面を大きく（ホスト画面優先） */
+    @media(min-width:1024px){
+      .wrap{max-width:min(1580px,100% - 28px);padding:14px 6px 26px}
+      main{max-width:min(1580px,100% - 28px)}
+      header.top{margin-bottom:10px}
+      header.top h1{font-size:30px}
+      .layout{grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+      .room-grid{grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+      .board-frame{width:min(100%,calc(100vh - 150px));margin-inline:auto}
+      .table{min-height:calc(100vh - 150px)}
+      .stage-body{min-height:calc(100vh - 230px)}
+      #hostView{grid-template-columns:280px minmax(0,1fr);gap:14px}
+      #hostView > div:last-child{width:min(100%,calc((100vh - 170px) * 1.6));margin-inline:auto}
+      body:has(#hostView:not(.hidden)) > header{padding-top:8px;padding-bottom:0}
+      body:has(#hostView:not(.hidden)) > header .lead{display:none}
+      body:has(#hostView:not(.hidden)) > header h1{font-size:27px}
+      body:has(#roomView:not([hidden])) header.top p{display:none}
+    }
+
+
+    /* 1画面に収める（ページ全体はスクロールさせない） */
+    html,body{height:100%}
+    body{overflow:hidden}
+    .wrap{height:100dvh;display:flex;flex-direction:column;padding:10px 14px 12px;overflow:hidden}
+    header.top{flex:none;margin-bottom:8px}
+    .layout,.room-grid{flex:1;min-height:0;align-items:stretch}
+    .controls,.side,aside{max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .board-area{min-height:0;display:flex;flex-direction:column;align-items:center}
+    .board-frame{width:min(100%,calc(100dvh - 150px));margin-inline:auto}
+    .table{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .stage-body{min-height:0}
+    #lobbyView{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+    #roomView:not([hidden]){flex:1;min-height:0;display:flex}
+    #roomView .room-grid{flex:1;min-width:0}
+    body > header{flex:none;padding-top:10px;padding-bottom:2px}
+    body > header h1{font-size:30px}
+    body > main{flex:1;min-height:0;width:100%;padding:8px 14px 12px;overflow:hidden}
+    body:has(> main){display:flex;flex-direction:column;height:100dvh}
+    #hostView{height:100%;min-height:0;align-items:stretch}
+    #hostView > .card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    #hostView > div:last-child{width:min(100%,calc((100dvh - 150px) * 1.6));margin-inline:auto;align-self:start}
+    #lobbyView.choices,#guestView{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+    @media(max-width:920px){
+      .layout,.room-grid{grid-template-rows:minmax(0,auto) minmax(0,1fr)}
+      .board-frame{width:min(100%,calc(100dvh - 330px))}
+      .table{height:auto;max-height:calc(100dvh - 300px)}
+      #hostView{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(0,1fr)}
+      #hostView > div:last-child{order:-1;width:min(100%,calc((100dvh - 360px) * 1.6))}
+    }
+    @media(max-height:820px){
+      header.top p, body > header .lead{display:none}
+      header.top h1{font-size:24px}
+      body > header h1{font-size:24px}
+      .board-frame{width:min(100%,calc(100dvh - 104px))}
+      #hostView > div:last-child{width:min(100%,calc((100dvh - 104px) * 1.6))}
+    }
+
+
+    /* スマホ用レイアウト（PCと切り替え） */
+    @media(max-width:640px){
+      .wrap{padding:8px 10px 10px}
+      header.top{padding-left:54px;min-height:44px}
+      header.top h1{font-size:21px}
+      body > header{padding:8px 12px 0 62px;text-align:left}
+      body > header h1{font-size:22px}
+      body > main{padding:6px 10px 10px}
+      .card{border-radius:18px}
+      input,select,textarea{font-size:16px;min-height:46px}
+      button,.btn{min-height:44px}
+      .layout,.room-grid{gap:10px}
+      .board-frame{width:min(100%,calc(100dvh - 320px))}
+      .status-bar{padding:9px 12px;margin-bottom:9px;gap:8px}
+      .lobby-grid{grid-template-columns:1fr;gap:12px}
+      .stage-head{padding:12px 14px 8px}
+      .stage-body{padding:4px 12px 14px}
+      .choices{grid-template-columns:1fr;gap:10px;margin:8px auto}
+      .choice{padding:16px 14px}
+      .choice .icon{font-size:36px}
+      .choice p{min-height:0}
+      #guestView{padding:16px 14px}
+      #hostView{gap:10px}
+      #hostView > div:last-child{width:min(100%,calc((100dvh - 440px) * 1.6))}
+      .portal-menu{top:8px;left:8px}
+      .portal-menu>summary{width:38px;height:38px}
+      .lead,.intro{padding-left:50px}
+      header.top h1{font-size:20px}
+      #lobbyView{overflow-y:auto;min-height:0}
+      .choices{gap:10px}
+      .choice{padding:14px 16px}
+      .choice .icon{font-size:26px;line-height:1.2}
+      .choice h2{font-size:19px;margin:2px 0 8px}
+      .choice p:not(:has(button,input,select)){display:none}
+      .choice input,.choice select{padding:10px 14px}
+      .choice button{padding:11px 18px}
+      #toast{bottom:auto;top:calc(54px + env(safe-area-inset-top, 0px))}
+      .portal-panel{width:min(284px,calc(100vw - 16px))}
+      /* 遊びやすさ優先のスマホ構成 */
+      .status-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+      .status-bar::-webkit-scrollbar{display:none}
+      .controls{padding-bottom:6px}
+      .room-grid{grid-template-rows:minmax(0,1fr) auto}
+      .stage-card{display:flex;flex-direction:column;min-height:0;height:100%}
+      .stage-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+      .side{max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}
+      .side #setupCard{order:-1}
+      .canvas-wrap canvas{width:100%;height:auto;display:block}
+      #pad{width:min(72vw,calc(100dvh - 440px),320px);margin:10px auto}
+      .stat{margin:8px 0;gap:8px}
+      .row button{flex:1}
+      #standings{font-size:13px;max-height:104px;overflow-y:auto}
+      .trainGrid{gap:8px;margin:10px 0}
+      .trainBtn{padding:12px 4px;font-size:15px}
+      .gauge{height:38px;margin:8px 0}
+      #trainStopBtn,#jumpBtn,#hammerBtn,#ljBtn{width:100%;min-height:64px;font-size:21px}
+      #swipeArea,#tileArea{height:34dvh !important;min-height:190px}
+      #palette{width:calc(100vw - 16px);max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+      .go{width:100%;padding:16px 20px}
+      .mine-actions{display:flex;gap:8px;width:min(96vw,460px);flex:none}
+      .mine-actions button{flex:1;width:auto !important;height:46px !important;padding:0 4px}
+    }
+    @media(max-height:500px) and (max-width:920px){
+      header.top,body > header{display:none}
+      .board-frame{width:min(100%,calc(100dvh - 70px))}
+      #pad{width:min(60vw,calc(100dvh - 190px))}
+    }
+
+
+    /* 「画面を大きく」モード（メニュー／全画面で切替） */
+    html.portal-big header.top, html.portal-big body > header, html.portal-big body > h1, html.portal-big main > .top{display:none}
+    html.portal-big .wrap, html.portal-big main{max-width:none;width:100%;padding:10px}
+    html.portal-big .layout, html.portal-big .room-grid, html.portal-big #hostView{grid-template-columns:minmax(0,1fr)}
+    html.portal-big .controls, html.portal-big aside, html.portal-big .side,
+    html.portal-big #hostView > .card{display:none}
+    html.portal-big .board-frame{width:min(100%,calc(100vh - 24px))}
+    html.portal-big .table{min-height:calc(100vh - 24px)}
+    html.portal-big .stage-body{min-height:calc(100vh - 110px)}
+    html.portal-big #hostView > div:last-child{width:min(100%,calc((100vh - 56px) * 1.6))}
+    html.portal-big #palette{transform:translateX(-50%) scale(.86);transform-origin:bottom center}
+    @media(prefers-reduced-motion:reduce){
+      .portal-menu>summary,.portal-item,.btn{transition:none}
+    }
+    
+</style>
+<meta name="theme-color" content="#0c1f1a">
+</head>
+  <body>
+  <details class="portal-menu" id="portalMenu">
+    <summary aria-label="メニューを開く" title="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="portal-panel" role="menu">
+      <div class="portal-panel-head">
+        <span class="portal-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="16" cy="11" r=".7" fill="#fff" stroke="none"/><circle cx="18.6" cy="13.6" r=".7" fill="#fff" stroke="none"/></svg></span>
+        <div><b>パーティーゲーム</b><span>みんなの遊び場</span></div>
+      </div>
+      <a class="portal-item main" href="index.html">ロビーに戻る <span aria-hidden="true">→</span></a>
+      <button type="button" class="portal-item" id="portalBigBtn" aria-pressed="false">ゲーム画面を大きく <span aria-hidden="true">⛶</span></button>
+      <button type="button" class="portal-item" id="portalFsBtn">全画面表示 <span aria-hidden="true">↗</span></button>
+      <p class="portal-note" id="portalMenuNote">対戦が始まってから「全画面表示」にすると、操作パネルが隠れて画面いっぱいに遊べます。</p>
+    </div>
+  </details>
+  
+    <div class="wrap">
+      <header class="top">
+        <div class="logo-shapes" aria-hidden="true"><span>▲</span><span>◆</span><span>●</span><span>■</span></div>
+        <div>
+          <h1>パーティーゲーム</h1>
+          <p>QRコード・参加コードでみんなで遊ぼう</p>
+        </div>
+        <div class="conn-pill" id="connPill" hidden><span class="status-dot" id="connPillDot"></span><span id="connPillText"></span></div>
+      </header>
+
+      <!-- ロビー（部屋を作る／参加する） -->
+      <section id="lobbyView">
+        <div class="lobby-grid">
+          <div class="card">
+            <h2>ホストになる</h2>
+            <p class="lead">この画面がゲームマスターになります。部屋を作るとQRコードと参加コードが出るので、みんなに読み取ってもらってください。テレビやプロジェクターに映すと盛り上がります。</p>
+            <label class="field" for="hostNameInput">あなたの名前（ホストも遊ぶときに使います）</label>
+            <input type="text" id="hostNameInput" maxlength="12" placeholder="ホスト" autocomplete="off" />
+            <button class="btn primary big" id="createRoomBtn" type="button">部屋を作る</button>
+            <p class="hint">ホストのタブを開いている間だけ部屋が存在します。アカウント登録は不要です。</p>
+          </div>
+          <div class="card">
+            <h2>参加する</h2>
+            <p class="lead" id="joinLead">ホストの画面に出ている6文字の参加コードを入力してください。QRコードや参加リンクから開いた場合はコード入力は不要です。</p>
+            <label class="field" for="guestNameInput">あなたの名前</label>
+            <input type="text" id="guestNameInput" maxlength="12" placeholder="なまえ" autocomplete="off" />
+            <label class="field">アバター</label>
+            <div class="avatar-picker" id="avatarPicker" role="group" aria-label="アバターを選ぶ"></div>
+            <div id="codeField">
+              <label class="field" for="roomCodeInput">参加コード（6文字）</label>
+              <input type="text" id="roomCodeInput" class="code-input" maxlength="80" placeholder="ABC123" autocomplete="off" autocapitalize="characters" />
+            </div>
+            <button class="btn primary big" id="joinBtn" type="button">参加する</button>
+            <div class="error-box" id="lobbyError" hidden></div>
+          </div>
+        </div>
+        <div class="mode-intro">
+          <div class="step card" style="box-shadow:none">
+            <h3>▲◆●■ 早押しクイズ</h3>
+            <p>4択クイズに早く正解するほど高得点。内蔵の一般常識クイズのほか、ホストが自作クイズも出題できます。</p>
+          </div>
+          <div class="step card" style="box-shadow:none">
+            <h3>✎ お絵描き当て</h3>
+            <p>描く人は秘密のお題をスマホで描き、他の人は4択で当てます。絵はみんなの画面にリアルタイムで映ります。</p>
+          </div>
+        </div>
+        <div class="howto">
+          <div class="step"><div class="num">1</div><h3>ホストが部屋を作る</h3><p>大きな画面のデバイスで「部屋を作る」を押します。</p></div>
+          <div class="step"><div class="num">2</div><h3>みんなが参加</h3><p>QRコードを読み取るか、参加コードを入力するだけ。途中参加もできます。</p></div>
+          <div class="step"><div class="num">3</div><h3>ゲーム開始</h3><p>ホストがモードを選んでスタート。得点とランキングが自動で集計されます。</p></div>
+        </div>
+      </section>
+
+      <!-- 部屋 -->
+      <section id="roomView" hidden>
+        <div class="room-grid">
+          <div class="card stage-card">
+            <div class="stage-head">
+              <span class="phase-label" id="phaseLabel">ロビー</span>
+              <span class="round-label" id="roundLabel" hidden></span>
+              <span class="answered-label" id="answeredLabel"></span>
+            </div>
+            <div class="timer-wrap" id="timerWrap" hidden>
+              <div class="timer-num" id="timerNum">--</div>
+              <div class="timer-bar"><div class="timer-fill" id="timerFill" style="width:100%"></div></div>
+            </div>
+            <div class="stage-body" id="stageBody"></div>
+            <div class="host-controls" id="hostControls" hidden></div>
+          </div>
+
+          <div class="side">
+            <div class="card" id="inviteCard" hidden>
+              <h2>みんなを招待</h2>
+              <div class="qr-box" id="qrBox" hidden></div>
+              <p class="invite-sub" id="qrHint">QRコードを読み取るか、参加コードを入力してもらってください</p>
+              <div class="invite-code" id="roomCodeText">------</div>
+              <p class="invite-sub">参加コード</p>
+              <div class="link-row">
+                <input type="text" id="inviteLink" readonly aria-label="参加リンク" />
+                <button class="btn small" id="copyInviteBtn" type="button">リンクをコピー</button>
+              </div>
+              <label class="check-row"><input type="checkbox" id="lockToggle" /> 参加受付をロックする（新しい参加を止める）</label>
+              <details class="fold" id="baseUrlBox">
+                <summary>参加リンクのURLを変更する</summary>
+                <label class="field" for="baseUrlInput">公開ページのURL</label>
+                <input type="text" id="baseUrlInput" placeholder="https://…/party.html" autocomplete="off" />
+                <p class="hint">通常は変更不要です。ローカルファイルで開いた場合は公開URLを指します。</p>
+              </details>
+            </div>
+
+            <div class="card" id="guestCard" hidden>
+              <h2>参加中</h2>
+              <p class="empty-note" id="guestProfile"></p>
+              <p class="empty-note">部屋コード: <strong id="guestRoomCode"></strong></p>
+            </div>
+
+            <div class="card" id="setupCard" hidden>
+              <h2>ゲーム設定（ホスト）</h2>
+              <div class="mode-tabs" role="group" aria-label="ゲームモード">
+                <button class="mode-tab selected" id="modeQuizTab" type="button"><span class="mt-title">▲ 早押しクイズ</span><span class="mt-sub">4択に早く答えて高得点</span></button>
+                <button class="mode-tab" id="modeDrawTab" type="button"><span class="mt-title">✎ お絵描き当て</span><span class="mt-sub">秘密のお題を描いて当て合う</span></button>
+              </div>
+              <div id="quizSettings">
+                <div class="setting-grid">
+                  <div>
+                    <label class="field" for="quizCountSel">問題数</label>
+                    <select id="quizCountSel"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option></select>
+                  </div>
+                  <div>
+                    <label class="field" for="quizTimeSel">制限時間</label>
+                    <select id="quizTimeSel"><option value="10">10秒</option><option value="20" selected>20秒</option><option value="30">30秒</option></select>
+                  </div>
+                </div>
+                <label class="field" for="quizSourceSel">出題元</label>
+                <select id="quizSourceSel">
+                  <option value="builtin" selected>内蔵クイズ（一般常識）</option>
+                  <option value="custom">自作クイズだけ</option>
+                  <option value="mix">内蔵＋自作ミックス</option>
+                </select>
+                <details class="fold" id="customQuizBox">
+                  <summary>自作クイズを入力する</summary>
+                  <p class="hint">1行に1問、「問題｜正解｜不正解1｜不正解2｜不正解3」の形式で入力してください。このブラウザに保存されます。</p>
+                  <textarea id="customQuizInput" placeholder="日本の首都は？｜東京｜大阪｜京都｜名古屋"></textarea>
+                  <p class="hint" id="customQuizInfo"></p>
+                </details>
+              </div>
+              <div id="drawSettings" hidden>
+                <div class="setting-grid">
+                  <div>
+                    <label class="field" for="drawTimeSel">描く時間</label>
+                    <select id="drawTimeSel"><option value="45">45秒</option><option value="60" selected>60秒</option><option value="90">90秒</option></select>
+                  </div>
+                  <div>
+                    <label class="field" for="drawRoundsSel">ラウンド数</label>
+                    <select id="drawRoundsSel">
+                      <option value="auto" selected>自動（全員1回ずつ）</option>
+                      <option value="4">4ラウンド</option>
+                      <option value="6">6ラウンド</option>
+                      <option value="8">8ラウンド</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="hint">描く人は人間参加者が順番に担当します（最大8ラウンド）。CPUは当てる側だけです。</p>
+              </div>
+              <label class="check-row"><input type="checkbox" id="hostPlayToggle" checked /> ホストも参加者として遊ぶ</label>
+              <p class="hint">ホスト画面はみんなに見えるので、クイズの答えやお題を声に出さないように注意してください。</p>
+              <div class="btn-row">
+                <button class="btn" id="addCpuBtn" type="button">CPUを追加</button>
+                <button class="btn" id="removeCpuBtn" type="button">CPUを減らす</button>
+              </div>
+              <p class="hint">CPUを入れると1人でも試せます。</p>
+              <button class="btn primary big" id="startGameBtn" type="button">ゲームスタート</button>
+              <div class="btn-row">
+                <button class="btn" id="resetScoreBtn" type="button">スコアリセット</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>参加者 <span id="playerCount"></span></h2>
+              <ul class="player-list" id="playerList"></ul>
+              <p class="empty-note" id="playerEmpty">まだ参加者がいません。QRコードや参加コードを共有してください。</p>
+            </div>
+
+            <div class="card">
+              <h2>接続のようす</h2>
+              <div class="route-row">
+                <span class="status-dot" id="connOverallDot"></span>
+                <span id="connOverallText">まだ接続していません</span>
+              </div>
+              <div class="route-row">
+                <span class="status-dot" id="routeDirectDot"></span>
+                <span>直接接続<span class="desc">デバイス同士を直接つなぐ方法です</span></span>
+                <span class="route-state" id="routeDirectState">待っています</span>
+              </div>
+              <div class="route-row">
+                <span class="status-dot" id="routeRelayDot"></span>
+                <span>中継接続<span class="relay-dots" id="relayDots"><i></i><i></i><i></i><i></i></span><span class="desc" id="routeRelayDesc">中継サーバーを経由する方法です。4つの経路を同時に試します</span></span>
+                <span class="route-state" id="routeRelayState">待っています</span>
+              </div>
+              <ul class="conn-history" id="connHistory"></ul>
+              <details class="fold">
+                <summary>詳しい接続ログ</summary>
+                <pre class="diag-log" id="diagLog">まだ接続を試していません</pre>
+                <div class="btn-row"><button class="btn small" id="copyDiagBtn" type="button">ログをコピー</button></div>
+              </details>
+              <div class="btn-row">
+                <button class="btn danger" id="leaveBtn" type="button">部屋を出る</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="toast" role="status"></div>
+    <script>
+      (function () {
+        "use strict";
+        var PEER_PREFIX = "party-game-";
+        var CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+        var SHAPES = ["▲", "◆", "●", "■"];
+        var AVATARS = [
+          { shape: "▲", color: "#e21b3c" }, { shape: "◆", color: "#1368ce" },
+          { shape: "●", color: "#d89e00" }, { shape: "■", color: "#26890c" },
+          { shape: "★", color: "#7b2ff7" }, { shape: "♥", color: "#e5488c" },
+          { shape: "✿", color: "#0e9594" }, { shape: "☀", color: "#e86a17" }
+        ];
+        var CPU_NAMES = ["CPUあか", "CPUあお", "CPUみどり", "CPUきいろ", "CPUむらさき", "CPUピンク", "CPUみずいろ", "CPUオレンジ"];
+
+        // 内蔵クイズ: [問題, 正解, 不正解1, 不正解2, 不正解3]
+        var BUILTIN_QUIZ = [
+          ["日本で一番高い山は？", "富士山", "北岳", "槍ヶ岳", "白山"],
+          ["水の化学式は？", "H2O", "CO2", "O2", "NaCl"],
+          ["北海道の道庁所在地は？", "札幌市", "函館市", "旭川市", "釧路市"],
+          ["通常の年は1年で何日？", "365日", "360日", "364日", "366日"],
+          ["太陽系で一番大きい惑星は？", "木星", "土星", "地球", "火星"],
+          ["日本で一番長い川は？", "信濃川", "利根川", "石狩川", "天竜川"],
+          ["元素記号「Fe」は何の元素？", "鉄", "銅", "鉛", "亜鉛"],
+          ["世界で一番面積が広い国は？", "ロシア", "カナダ", "中国", "アメリカ"],
+          ["日本の国鳥は？", "キジ", "ツル", "トキ", "フクロウ"],
+          ["5＋7×2 の答えは？", "19", "24", "17", "14"],
+          ["徳川家康が開いた幕府は？", "江戸幕府", "鎌倉幕府", "室町幕府", "明治政府"],
+          ["ピアノの鍵盤は全部で何鍵？", "88鍵", "76鍵", "100鍵", "64鍵"],
+          ["大人の人間の骨はおよそ何本？", "約206本", "約120本", "約300本", "約80本"],
+          ["日本で一番大きい湖は？", "琵琶湖", "霞ヶ浦", "サロマ湖", "猪苗代湖"],
+          ["光の速さは1秒間に約何km？", "約30万km", "約3万km", "約300万km", "約340m"],
+          ["47都道府県のうち「県」の数はいくつ？", "43", "45", "41", "46"],
+          ["雪の結晶は基本的に何角形？", "六角形", "五角形", "八角形", "三角形"],
+          ["サッカーで1チームの選手数は？", "11人", "9人", "10人", "12人"],
+          ["地球の衛星は？", "月", "火星", "金星", "太陽"],
+          ["東京タワーの高さは？", "333m", "250m", "634m", "450m"],
+          ["オリンピック（夏季）は何年ごとに開かれる？", "4年", "2年", "3年", "5年"],
+          ["日本で一番人口が多い都道府県は？", "東京都", "大阪府", "神奈川県", "愛知県"]
+        ];
+        // お絵描きのお題: [お題, ダミー1, ダミー2, ダミー3]
+        var DRAW_TOPICS = [
+          ["りんご", "みかん", "もも", "なし"], ["ねこ", "いぬ", "うさぎ", "ねずみ"],
+          ["自転車", "バイク", "車", "電車"], ["かさ", "ぼうし", "かばん", "くつ"],
+          ["飛行機", "船", "ロケット", "ヘリコプター"], ["さかな", "たこ", "かに", "えび"],
+          ["はな", "きのこ", "はっぱ", "つぼみ"], ["いえ", "お城", "テント", "ビル"],
+          ["くるま", "バス", "トラック", "救急車"], ["いぬ", "ねこ", "くま", "しか"],
+          ["とり", "ちょう", "はち", "こうもり"], ["ふね", "ヨット", "潜水艦", "いかだ"],
+          ["やま", "かわ", "うみ", "もり"], ["たいよう", "つき", "ほし", "くも"],
+          ["つき", "たいよう", "ほし", "にじ"], ["雪だるま", "かまくら", "サンタクロース", "ペンギン"],
+          ["ロケット", "飛行機", "人工衛星", "UFO"], ["ギター", "ピアノ", "バイオリン", "トランペット"],
+          ["ぼうし", "めがね", "マフラー", "てぶくろ"], ["めがね", "ぼうし", "とけい", "イヤホン"],
+          ["いす", "つくえ", "ベッド", "ソファ"], ["ほん", "ノート", "てがみ", "しんぶん"],
+          ["とけい", "カレンダー", "コンパス", "温度計"], ["はし", "トンネル", "たてもの", "ダム"],
+          ["誕生日ケーキ", "プリン", "ドーナツ", "アイスクリーム"], ["にじ", "くも", "あめ", "かみなり"]
+        ];
+
+        var els = {};
+        ["lobbyView", "roomView", "createRoomBtn", "joinBtn", "hostNameInput", "guestNameInput",
+         "roomCodeInput", "codeField", "joinLead", "lobbyError", "avatarPicker",
+         "connPill", "connPillDot", "connPillText", "phaseLabel", "roundLabel", "answeredLabel",
+         "timerWrap", "timerNum", "timerFill", "stageBody", "hostControls",
+         "inviteCard", "qrBox", "qrHint", "roomCodeText", "inviteLink", "copyInviteBtn", "lockToggle",
+         "baseUrlBox", "baseUrlInput", "guestCard", "guestProfile", "guestRoomCode",
+         "setupCard", "modeQuizTab", "modeDrawTab", "quizSettings", "drawSettings",
+         "quizCountSel", "quizTimeSel", "quizSourceSel", "customQuizInput", "customQuizInfo", "customQuizBox",
+         "drawTimeSel", "drawRoundsSel", "hostPlayToggle", "addCpuBtn", "removeCpuBtn",
+         "startGameBtn", "resetScoreBtn", "playerList", "playerCount", "playerEmpty",
+         "connOverallDot", "connOverallText", "routeDirectDot", "routeDirectState",
+         "routeRelayDot", "routeRelayState", "routeRelayDesc", "relayDots", "connHistory",
+         "diagLog", "copyDiagBtn", "leaveBtn", "toast"]
+          .forEach(function (id) { els[id] = document.getElementById(id); });
+
+        // ---- 状態 ----
+        var role = "lobby"; // lobby | host | guest
+        var roomCode = "", roomSecret = "";
+        var peer = null, hostConn = null;
+        var mqttHostClients = [], mqttGuestClients = [];
+        var helloTimer = null, sweepTimer = null, watchdogTimer = null, phaseTimer = null, tickTimer = null;
+        var msgCounter = 0, joinSession = 0, joinStartedAt = 0, joinTimedOut = false;
+        var guestClientId = "", guestName = "", guestAvatar = 0, hostName = "";
+        var hostConnected = false, stateReceived = false, lastStateSeq = -1, lastStateAt = 0;
+        var directState = "idle";
+        var diagLines = [], diagStart = Date.now(), friendlyLines = [], renderedHistoryCount = -1;
+        var relayReadyNoted = false, roomReadyNoted = false;
+        var audioCtx = null;
+
+        // ホスト権威のゲーム状態
+        var G = null;
+        function freshGame() {
+          return {
+            phase: "lobby", // lobby|question|reveal|choose|draw|draw-reveal|final
+            mode: null, round: 0, totalRounds: 0, locked: false,
+            players: {}, order: [], kicked: {},
+            quiz: [], correctIndex: -1, question: null,
+            answers: {}, deadline: 0, timeLimit: 20, startedAt: 0,
+            distribution: [0, 0, 0, 0], revealTopic: "",
+            drawerId: "", drawerQueue: [], topicOptions: [], topic: null, guessChoices: [],
+            strokes: [], strokesVersion: 0, strokeEventSeq: 0,
+            cpuTimers: {}, settings: {}, seq: 0, lastBroadcastAt: 0
+          };
+        }
+        G = freshGame();
+
+        // 参加者（ゲスト／ホスト共通の表示用）状態
+        var view = null;          // 最後に受け取った（または自分で作った）公開状態
+        var myKey = "";           // 自分の公開キー
+        var myChoice = -1;        // 自分が選んだ選択肢
+        var myChoiceRound = -1;
+        var topicChoices = null;  // 描く人だけに届くお題候補
+        var topicChoicesRound = -1;
+        var guestStrokes = {};    // strokeId -> {id,color,width,pts,lastSeq}
+        var seenStrokeEvents = {};
+        var notice = "";          // ロック／キック等の表示
+        var stageKey = "";
+        var drawTool = { color: "#222222", width: 10 };
+        var clockOffset = 0;      // ホスト時刻 - 自分の時刻
+
+        function esc(s) {
+          return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+        function store(key, val) {
+          try {
+            if (val === undefined) return localStorage.getItem(key);
+            localStorage.setItem(key, val);
+          } catch (e) { return null; }
+        }
+        function toast(msg) {
+          els.toast.textContent = msg;
+          els.toast.classList.add("show");
+          clearTimeout(toast._t);
+          toast._t = setTimeout(function () { els.toast.classList.remove("show"); }, 2800);
+        }
+        function beep(freq, dur) {
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = "sine"; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.14, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + dur);
+          } catch (e) { /* 音が出なくても続く */ }
+        }
+
+        // ---- 接続のようす＋診断ログ ----
+        function diag(msg) {
+          var t = ((Date.now() - diagStart) / 1000).toFixed(1);
+          diagLines.push("[" + t + "s] " + msg);
+          if (diagLines.length > 250) diagLines.splice(0, diagLines.length - 250);
+          if (els.diagLog) {
+            els.diagLog.textContent = diagLines.join("\n");
+            els.diagLog.scrollTop = els.diagLog.scrollHeight;
+          }
+          try { console.log("[party-diag] " + msg); } catch (e) {}
+          renderConnPanel();
+        }
+        function clockTime() {
+          var d = new Date();
+          function pad(n) { return (n < 10 ? "0" : "") + n; }
+          return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+        }
+        function note(kind, text) {
+          friendlyLines.push({ time: clockTime(), kind: kind, text: text });
+          if (friendlyLines.length > 60) friendlyLines.splice(0, friendlyLines.length - 60);
+          renderConnPanel();
+        }
+        function resetConnLog() {
+          diagLines = []; diagStart = Date.now(); friendlyLines = [];
+          renderedHistoryCount = -1; relayReadyNoted = false; roomReadyNoted = false;
+          directState = "idle";
+          if (els.diagLog) els.diagLog.textContent = "まだ接続を試していません";
+          renderConnPanel();
+        }
+        function humanCount() {
+          return G.order.filter(function (id) {
+            var p = G.players[id];
+            return p && !p.isCPU && !p.isHost && p.connected;
+          }).length;
+        }
+        function overallState() {
+          if (role === "host") {
+            var n = humanCount();
+            if (n > 0) return ["ok", n + "人が参加しています"];
+            return ["waiting", "参加者を待っています"];
+          }
+          if (role === "guest") {
+            if (notice) return ["error", notice];
+            if (hostConnected) return ["ok", "つながりました。参加中です"];
+            if (joinTimedOut) return ["warn", "まだつながっていません。試し続けています"];
+            return ["trying", "接続中…"];
+          }
+          return ["waiting", "まだ接続していません"];
+        }
+        function renderConnPanel() {
+          if (!els.connOverallText) return;
+          var overall = overallState();
+          els.connOverallDot.className = "status-dot " + overall[0];
+          els.connOverallText.textContent = overall[1];
+          els.connPill.hidden = role === "lobby";
+          els.connPillDot.className = "status-dot " + overall[0];
+          els.connPillText.textContent = overall[1];
+
+          var directOpen = (role === "guest" && hostConn && hostConn.open) ||
+            (role === "host" && G.order.some(function (id) {
+              var p = G.players[id];
+              return p && p.conn && p.conn.open;
+            }));
+          var direct;
+          if (directOpen || directState === "ok") direct = ["ok", "つながりました"];
+          else if (directState === "unavailable") direct = ["error", "使えません"];
+          else if (directState === "failed") direct = ["error", "つながりませんでした"];
+          else if (directState === "stopped") direct = ["idle", "使っていません"];
+          else if (directState === "trying" || role === "guest") direct = ["trying", "試しています…"];
+          else direct = ["waiting", "待っています"];
+          els.routeDirectDot.className = "status-dot " + direct[0];
+          els.routeDirectState.className = "route-state " + direct[0];
+          els.routeDirectState.textContent = direct[1];
+
+          var clients = role === "host" ? mqttHostClients : mqttGuestClients;
+          var ready = clients.filter(function (c) { return c.connected; }).length;
+          var relay;
+          if (ready > 0) relay = ["ok", "準備できました"];
+          else if (clients.length > 0) relay = ["trying", "準備しています…"];
+          else relay = ["waiting", "待っています"];
+          els.routeRelayDot.className = "status-dot " + relay[0];
+          els.routeRelayState.className = "route-state " + relay[0];
+          els.routeRelayState.textContent = relay[1];
+          els.routeRelayDesc.textContent = clients.length === 0
+            ? "中継サーバーを経由する方法です。4つの経路を同時に試します"
+            : ready > 0
+              ? "中継サーバーを経由する方法です。4つの経路のうち" + ready + "つが使えます"
+              : "中継サーバーを経由する方法です。使える経路を探しています";
+          var dots = els.relayDots.children;
+          for (var i = 0; i < dots.length; i++) {
+            dots[i].className = clients[i] && clients[i].connected ? "on" : "";
+          }
+          if (renderedHistoryCount !== friendlyLines.length) {
+            renderedHistoryCount = friendlyLines.length;
+            els.connHistory.innerHTML = "";
+            if (friendlyLines.length === 0) {
+              var empty = document.createElement("li");
+              empty.textContent = "まだ記録はありません";
+              els.connHistory.appendChild(empty);
+            }
+            friendlyLines.forEach(function (line) {
+              var li = document.createElement("li");
+              var time = document.createElement("time");
+              time.textContent = line.time;
+              var dot = document.createElement("span");
+              dot.className = "status-dot " + line.kind;
+              dot.setAttribute("aria-hidden", "true");
+              var text = document.createElement("span");
+              text.textContent = line.text;
+              li.appendChild(time); li.appendChild(dot); li.appendChild(text);
+              els.connHistory.appendChild(li);
+            });
+            els.connHistory.scrollTop = els.connHistory.scrollHeight;
+          }
+        }
+
+        // ---- 参加リンク ----
+        function defaultBase() {
+          try {
+            if (window.self !== window.top) return "https://hey254584under-ground.github.io/multi_games/party.html";
+            if (location.protocol !== "http:" && location.protocol !== "https:") return "https://hey254584under-ground.github.io/multi_games/party.html";
+            return location.origin + location.pathname;
+          } catch (e) { return "https://hey254584under-ground.github.io/multi_games/party.html"; }
+        }
+        function normalizeBase(raw) {
+          raw = (raw || "").trim();
+          if (!raw) return "";
+          if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+          try {
+            var u = new URL(raw);
+            var path = u.pathname;
+            if (!/\.html?$/i.test(path) && path.slice(-1) !== "/") path += "/";
+            return u.origin + path;
+          } catch (e) { return ""; }
+        }
+        function inviteUrl() {
+          var base = normalizeBase(els.baseUrlInput.value) || defaultBase();
+          if (!base || !roomCode) return "";
+          return base + "?r=" + roomCode + (roomSecret ? "." + roomSecret : "");
+        }
+        function updateInvite() {
+          els.roomCodeText.textContent = roomCode || "------";
+          var url = inviteUrl();
+          els.inviteLink.value = url;
+          els.copyInviteBtn.disabled = !url;
+          // QRコード（失敗したらリンクとコード表示で代替）
+          els.qrBox.innerHTML = "";
+          if (url && typeof window.QRCode !== "undefined") {
+            try {
+              new window.QRCode(els.qrBox, { text: url, width: 220, height: 220, correctLevel: window.QRCode.CorrectLevel.M });
+              els.qrBox.hidden = false;
+              els.qrHint.textContent = "QRコードを読み取るか、参加コードを入力してもらってください";
+              return;
+            } catch (e) { /* 下の代替表示へ */ }
+          }
+          els.qrBox.hidden = true;
+          els.qrHint.textContent = "参加リンクを送るか、参加コードを入力してもらってください";
+        }
+
+        // ---- ICE設定（TCP/TLS TURN含む） ----
+        function peerOptions(relayOnly) {
+          return {
+            debug: 0,
+            config: {
+              iceServers: [
+                { urls: "stun:stun.l.google.com:19302" },
+                { urls: "stun:stun.cloudflare.com:3478" },
+                { urls: "stun:openrelay.metered.ca:80" },
+                {
+                  urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"],
+                  username: "peerjs", credential: "peerjsp"
+                },
+                {
+                  urls: [
+                    "turn:openrelay.metered.ca:80",
+                    "turn:openrelay.metered.ca:443",
+                    "turn:openrelay.metered.ca:80?transport=tcp",
+                    "turn:openrelay.metered.ca:443?transport=tcp",
+                    "turns:openrelay.metered.ca:443?transport=tcp"
+                  ],
+                  username: "openrelayproject", credential: "openrelayproject"
+                }
+              ],
+              iceCandidatePoolSize: 4,
+              bundlePolicy: "max-bundle",
+              rtcpMuxPolicy: "require",
+              iceTransportPolicy: relayOnly ? "relay" : "all",
+              sdpSemantics: "unified-plan"
+            }
+          };
+        }
+
+        // ---- MQTT中継（WebSocket経由、4ブローカー並行） ----
+        var MQTT_BROKERS = [
+          { name: "shiftr.io:443", url: "wss://public.cloud.shiftr.io:443/", user: "public", pass: "public" },
+          { name: "EMQX:8084", url: "wss://broker.emqx.io:8084/mqtt" },
+          { name: "HiveMQ:8884", url: "wss://broker.hivemq.com:8884/mqtt" },
+          { name: "Mosquitto:8081", url: "wss://test.mosquitto.org:8081/mqtt" }
+        ];
+        function hashStr(str) {
+          function cyrb53(seed) {
+            var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+            for (var i = 0; i < str.length; i++) {
+              var ch = str.charCodeAt(i);
+              h1 = Math.imul(h1 ^ ch, 2654435761);
+              h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+          }
+          return cyrb53(1) + cyrb53(2);
+        }
+        function secretTopicBase() { return "party-game-v1/" + hashStr(roomCode + ":" + roomSecret); }
+        function topicToHost() { return secretTopicBase() + "/to-host"; }
+        function topicToGuests() { return secretTopicBase() + "/to-guests"; }
+        function codeTopicToHost() { return "party-game-v1-code/" + roomCode + "/to-host"; }
+        function codeTopicToGuests() { return "party-game-v1-code/" + roomCode + "/to-guests"; }
+        // 描く人へのお題など、本人だけに届けるための専用トピック
+        function privateTopicFor(id, codeOnly) {
+          var seed = codeOnly ? roomCode + ":" + id : roomSecret + ":" + id;
+          return "party-game-v1-private/" + hashStr(seed);
+        }
+        function proofFor(msg) {
+          return hashStr(roomSecret + ":" + msg.type + ":" + (msg.msgId || "") + ":" + (msg.from || ""));
+        }
+        function stateProof(state, to) {
+          return hashStr(roomSecret + ":state:" + state.seq + ":" + (to || ""));
+        }
+        function privateProof(data, to, nonce) {
+          return hashStr(roomSecret + ":private:" + to + ":" + nonce + ":" + (data && data.type));
+        }
+        function publicKey(id) { return hashStr("party-player:" + id).slice(0, 12); }
+        function makeSecret() {
+          var s = "";
+          for (var i = 0; i < 24; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+          return s;
+        }
+        function makeCode() {
+          var s = "";
+          for (var i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+          return s;
+        }
+        function makeClientId() {
+          var s = "";
+          for (var i = 0; i < 14; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+          return "party-" + s;
+        }
+
+        // 最小限のMQTT 3.1.1クライアント（QoS 0、自動再接続つき）
+        function mqttConnect(broker, clientId, label, onMessage, onReady, onDrop) {
+          var client = { name: broker.name, url: broker.url, connected: false, closed: false, subs: [], queue: [] };
+          var ws = null, buffer = new Uint8Array(0), packetId = 1;
+          var pingTimer = null, reconnectTimer = null, delay = 1000, attempts = 0;
+          var enc = new TextEncoder(), dec = new TextDecoder();
+          var tag = label + " " + broker.name;
+          function encodeStr(str) {
+            var b = enc.encode(str);
+            var out = new Uint8Array(2 + b.length);
+            out[0] = (b.length >> 8) & 255; out[1] = b.length & 255;
+            out.set(b, 2);
+            return out;
+          }
+          function concat(parts) {
+            var n = 0, o = 0;
+            parts.forEach(function (part) { n += part.length; });
+            var out = new Uint8Array(n);
+            parts.forEach(function (part) { out.set(part, o); o += part.length; });
+            return out;
+          }
+          function packet(typeByte, body) {
+            var len = body.length, hdr = [typeByte], d;
+            do {
+              d = len % 128; len = Math.floor(len / 128);
+              if (len > 0) d |= 128;
+              hdr.push(d);
+            } while (len > 0);
+            return concat([new Uint8Array(hdr), body]);
+          }
+          function sendRaw(bytes) {
+            if (ws && ws.readyState === 1) { try { ws.send(bytes); return true; } catch (e) {} }
+            return false;
+          }
+          function sendSubscribe(topic) {
+            packetId = (packetId + 1) % 65535;
+            var body = concat([
+              new Uint8Array([(packetId >> 8) & 255, packetId & 255]),
+              encodeStr(topic), new Uint8Array([0])
+            ]);
+            sendRaw(packet(0x82, body));
+          }
+          function handlePacket(pkt) {
+            var type = pkt[0] >> 4;
+            var i = 1, remLen = 0, mult = 1, b;
+            do { b = pkt[i++]; remLen += (b & 127) * mult; mult *= 128; } while (b & 128);
+            if (type === 2) {
+              if (pkt[i + 1] === 0) {
+                client.connected = true;
+                delay = 1000;
+                diag(tag + ": MQTT接続完了（購読 " + client.subs.length + "件）");
+                client.subs.forEach(sendSubscribe);
+                var queued = client.queue; client.queue = [];
+                queued.forEach(sendRaw);
+                clearInterval(pingTimer);
+                pingTimer = setInterval(function () { sendRaw(packet(0xc0, new Uint8Array(0))); }, 25000);
+                if (onReady) onReady(client);
+              } else {
+                diag(tag + ": MQTT接続を拒否されました（rc=" + pkt[i + 1] + "）");
+                if (ws) { try { ws.close(); } catch (e) {} }
+              }
+            } else if (type === 9) {
+              diag(tag + ": 購読完了（rc=" + pkt[pkt.length - 1] + "）");
+            } else if (type === 3) {
+              var qos = (pkt[0] >> 1) & 3;
+              var topicLen = (pkt[i] << 8) | pkt[i + 1];
+              var topic = dec.decode(pkt.slice(i + 2, i + 2 + topicLen));
+              var off = i + 2 + topicLen + (qos > 0 ? 2 : 0);
+              try { onMessage(topic, JSON.parse(dec.decode(pkt.slice(off))), client); }
+              catch (e) { diag(tag + ": 受信データの解析に失敗"); }
+            }
+          }
+          function connect() {
+            if (client.closed) return;
+            attempts++;
+            if (attempts === 1) diag(tag + ": 接続開始 " + broker.url);
+            try { ws = new WebSocket(broker.url, "mqtt"); }
+            catch (e) { diag(tag + ": WebSocketを作れませんでした"); scheduleReconnect(); return; }
+            ws.binaryType = "arraybuffer";
+            buffer = new Uint8Array(0);
+            ws.onopen = function () {
+              diag(tag + ": WebSocket接続、MQTT CONNECT送信");
+              var flags = 0x02;
+              var parts = [encodeStr("MQTT"), null, encodeStr(clientId)];
+              if (broker.user) { flags |= 0x80; parts.push(encodeStr(broker.user)); }
+              if (broker.pass) { flags |= 0x40; parts.push(encodeStr(broker.pass)); }
+              parts[1] = new Uint8Array([4, flags, 0, 60]);
+              sendRaw(packet(0x10, concat(parts)));
+            };
+            ws.onmessage = function (ev) {
+              var chunk = new Uint8Array(ev.data);
+              buffer = concat([buffer, chunk]);
+              for (;;) {
+                if (buffer.length < 2) return;
+                var i = 1, remLen = 0, mult = 1, b, ok = true;
+                do {
+                  if (i >= buffer.length) { ok = false; break; }
+                  b = buffer[i++]; remLen += (b & 127) * mult; mult *= 128;
+                } while (b & 128);
+                if (!ok || buffer.length < i + remLen) return;
+                var pkt = buffer.slice(0, i + remLen);
+                buffer = buffer.slice(i + remLen);
+                handlePacket(pkt);
+              }
+            };
+            ws.onclose = function (ev) {
+              var was = client.connected;
+              client.connected = false;
+              clearInterval(pingTimer);
+              if (!client.closed && (was || attempts <= 3)) {
+                diag(tag + ": 切断（code=" + (ev && ev.code) + (was ? "" : "、接続できていません。ポート遮断や回線の可能性") + "）");
+              }
+              if (was && onDrop) onDrop(client);
+              scheduleReconnect();
+            };
+            ws.onerror = function () {
+              if (attempts <= 3) diag(tag + ": WebSocketエラー");
+              try { ws.close(); } catch (e) {}
+            };
+          }
+          function scheduleReconnect() {
+            if (client.closed) return;
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connect, delay);
+            delay = Math.min(delay * 1.6, 10000);
+          }
+          client.subscribe = function (topic) {
+            if (client.subs.indexOf(topic) < 0) client.subs.push(topic);
+            if (client.connected) sendSubscribe(topic);
+          };
+          client.publish = function (topic, obj, queueIfDown) {
+            var body = concat([encodeStr(topic), enc.encode(JSON.stringify(obj))]);
+            var pkt = packet(0x30, body);
+            if (sendRaw(pkt)) return true;
+            if (queueIfDown && client.queue.length < 20) client.queue.push(pkt);
+            return false;
+          };
+          client.close = function () {
+            client.closed = true;
+            clearInterval(pingTimer);
+            clearTimeout(reconnectTimer);
+            if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+          };
+          connect();
+          return client;
+        }
+
+        function teardownNet() {
+          clearTimeout(phaseTimer); phaseTimer = null;
+          clearInterval(helloTimer); helloTimer = null;
+          clearInterval(sweepTimer); sweepTimer = null;
+          clearInterval(watchdogTimer); watchdogTimer = null;
+          clearInterval(tickTimer); tickTimer = null;
+          G.order.forEach(function (id) {
+            var p = G.players[id];
+            if (p && p.conn) { try { p.conn.close(); } catch (e) {} }
+          });
+          if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+          if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+          mqttHostClients.forEach(function (c) { c.close(); }); mqttHostClients = [];
+          mqttGuestClients.forEach(function (c) { c.close(); }); mqttGuestClients = [];
+        }
+
+        // ---- ホスト: 参加者管理 ----
+        function cleanName(raw, fallback) {
+          var n = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 12);
+          return n || fallback;
+        }
+        function addPlayer(id, name, avatar, opts) {
+          opts = opts || {};
+          var p = G.players[id];
+          if (!p) {
+            p = G.players[id] = {
+              id: id, key: publicKey(id), name: name, avatar: avatar,
+              score: 0, delta: 0, connected: true, lastSeen: Date.now(),
+              isCPU: !!opts.isCPU, isHost: !!opts.isHost, codeOnly: !!opts.codeOnly,
+              conn: null, mqttSeen: false, seenMsgIds: {}, correct: null
+            };
+            G.order.push(id);
+          } else {
+            if (name) p.name = name;
+            if (typeof avatar === "number") p.avatar = avatar;
+            p.connected = true;
+            p.lastSeen = Date.now();
+            if (opts.codeOnly === false) p.codeOnly = false;
+          }
+          return p;
+        }
+        function removePlayer(id) {
+          delete G.players[id];
+          G.order = G.order.filter(function (x) { return x !== id; });
+          delete G.answers[id];
+        }
+        function eligibleIds() {
+          // 回答できる人（クイズ: 全員／お絵描き: 描く人以外）。切断中は除く
+          return G.order.filter(function (id) {
+            var p = G.players[id];
+            if (!p || !p.connected) return false;
+            if (G.mode === "draw" && id === G.drawerId) return false;
+            return true;
+          });
+        }
+        function answeredCount() {
+          return Object.keys(G.answers).length;
+        }
+        function rankings() {
+          return G.order.map(function (id) { return G.players[id]; })
+            .filter(Boolean)
+            .slice()
+            .sort(function (a, b) { return b.score - a.score || a.name.localeCompare(b.name, "ja"); });
+        }
+
+        function buildState() {
+          var drawer = G.players[G.drawerId];
+          var elig = (G.phase === "question" || G.phase === "draw") ? eligibleIds().length : 0;
+          return {
+            type: "state", seq: G.seq, hostNow: Date.now(),
+            phase: G.phase, mode: G.mode, round: G.round, totalRounds: G.totalRounds,
+            locked: G.locked,
+            question: (G.phase === "question" || G.phase === "reveal") ? G.question : null,
+            correctIndex: (G.phase === "reveal" || G.phase === "draw-reveal") ? G.correctIndex : -1,
+            distribution: (G.phase === "reveal" || G.phase === "draw-reveal") ? G.distribution : null,
+            revealTopic: G.phase === "draw-reveal" ? G.revealTopic : "",
+            drawer: drawer ? { key: drawer.key, name: drawer.name, avatar: drawer.avatar } : null,
+            guessChoices: (G.phase === "draw" || G.phase === "draw-reveal") ? G.guessChoices : [],
+            deadline: G.deadline, timeLimit: G.timeLimit,
+            answeredCount: answeredCount(), answererCount: elig,
+            players: rankings().map(function (p) {
+              return {
+                key: p.key, name: p.name, avatar: p.avatar, score: p.score, delta: p.delta,
+                connected: p.connected, isCPU: p.isCPU, isHost: p.isHost,
+                answered: !!G.answers[p.id],
+                correct: (G.phase === "reveal" || G.phase === "draw-reveal") ? p.correct : null
+              };
+            })
+          };
+        }
+        function hasCodeOnlyPlayers() {
+          return G.order.some(function (id) {
+            var p = G.players[id];
+            return p && p.codeOnly && !p.isCPU && !p.isHost;
+          });
+        }
+        function broadcast() {
+          if (role !== "host") return;
+          G.seq++;
+          G.lastBroadcastAt = Date.now();
+          var state = buildState();
+          view = state;
+          clockOffset = 0;
+          // WebRTC直接接続へ
+          G.order.forEach(function (id) {
+            var p = G.players[id];
+            if (p && p.conn && p.conn.open) {
+              try { p.conn.send(state); } catch (e) {}
+            }
+          });
+          // 中継ブローカーへ（秘密つき＋コードのみ参加者がいる場合はコード用も）
+          var payload = { kind: "state", state: state, proof: stateProof(state, "") };
+          mqttHostClients.forEach(function (c) {
+            c.publish(topicToGuests(), payload, false);
+            if (hasCodeOnlyPlayers()) {
+              c.publish(codeTopicToGuests(), { kind: "state", state: state }, false);
+            }
+          });
+          renderAll();
+        }
+        function sendPrivate(player, data) {
+          if (!player) return;
+          if (player.isHost) { onPrivateData(data); return; }
+          if (player.conn && player.conn.open) {
+            try { player.conn.send({ type: "private", data: data }); } catch (e) {}
+          }
+          var nonce = ++msgCounter;
+          var payload = {
+            kind: "private", to: player.id, data: data, nonce: nonce,
+            proof: player.codeOnly ? "" : privateProof(data, player.id, nonce)
+          };
+          var topic = privateTopicFor(player.id, player.codeOnly);
+          mqttHostClients.forEach(function (c) { c.publish(topic, payload, true); });
+        }
+        function sendNoticeTo(id, codeOnly, data) {
+          var nonce = ++msgCounter;
+          var payload = {
+            kind: "private", to: id, data: data, nonce: nonce,
+            proof: codeOnly ? "" : privateProof(data, id, nonce)
+          };
+          mqttHostClients.forEach(function (c) {
+            c.publish(privateTopicFor(id, codeOnly), payload, true);
+            c.publish(codeOnly ? codeTopicToGuests() : topicToGuests(), payload, false);
+          });
+        }
+        function broadcastStrokeEvent(ev) {
+          ev.kind = "stroke-event";
+          ev.eventId = "ev-" + (++G.strokeEventSeq);
+          G.order.forEach(function (id) {
+            var p = G.players[id];
+            if (p && p.conn && p.conn.open) {
+              try { p.conn.send(ev); } catch (e) {}
+            }
+          });
+          mqttHostClients.forEach(function (c) {
+            c.publish(topicToGuests(), ev, false);
+            if (hasCodeOnlyPlayers()) c.publish(codeTopicToGuests(), ev, false);
+          });
+          onStrokeEvent(ev); // ホスト自身の画面にも反映
+        }
+        function sendStrokesSnapshot(player) {
+          if (G.phase !== "draw" && G.phase !== "draw-reveal") return;
+          sendPrivate(player, {
+            type: "strokes", round: G.round,
+            strokes: G.strokes.map(function (s) {
+              return { id: s.id, color: s.color, width: s.width, pts: s.pts, lastSeq: s.lastSeq };
+            })
+          });
+        }
+
+        // ---- ホスト: 部屋作成 ----
+        function createRoom(attempt, keepCode) {
+          attempt = attempt || 0;
+          if (attempt === 0) resetConnLog();
+          teardownNet();
+          role = "host";
+          hostName = cleanName(els.hostNameInput.value, "ホスト");
+          store("party-host-name", els.hostNameInput.value.trim());
+          G = freshGame();
+          view = null; notice = ""; myChoice = -1; topicChoices = null;
+          guestStrokes = {}; seenStrokeEvents = {}; stageKey = "";
+          if (!keepCode || !roomCode) { roomCode = makeCode(); roomSecret = makeSecret(); }
+          els.lockToggle.checked = false;
+          myKey = publicKey("host-player");
+          syncHostPlayer();
+          showRoom();
+          updateInvite();
+          diag("ホスト: 部屋作成 部屋コード=" + roomCode + "（秘密つきリンクを発行）");
+          if (attempt === 0) note("trying", "部屋の準備をしています…");
+          diag("ホスト: ブラウザ " + navigator.userAgent);
+
+          if (typeof window.Peer === "undefined") {
+            directState = "unavailable";
+            diag("ホスト: PeerJSライブラリ未読込のためWebRTCは使えません。中継ブローカー経由のみで待受します");
+            note("warn", "直接接続は使えません。中継接続で参加者を待ちます");
+          } else {
+            peer = new Peer(PEER_PREFIX + roomCode, peerOptions(false));
+            var thisPeer = peer;
+            peer.on("open", function (id) {
+              if (peer !== thisPeer) return;
+              diag("ホスト: PeerJS仲介サーバーに登録完了（" + id + "）");
+              if (directState !== "ok") directState = "waiting";
+              if (!roomReadyNoted) { roomReadyNoted = true; note("info", "部屋ができました。QRコードや参加コードを共有してください"); }
+              renderConnPanel();
+            });
+            peer.on("connection", function (conn) {
+              diag("ホスト: WebRTC接続の試行を検知（相手ID: " + conn.peer + "）");
+              conn.on("open", function () {
+                directState = "ok";
+                diag("ホスト: WebRTCデータ接続が開きました。helloを待っています");
+                renderConnPanel();
+              });
+              conn.on("data", function (data) {
+                var id = (data && data.from) || conn.__guestId || conn.peer;
+                if (data && data.type === "hello") conn.__guestId = id;
+                onGuestData(id, data, conn);
+              });
+              conn.on("close", function () { onWebrtcLeave(conn); });
+              conn.on("error", function (err) {
+                diag("ホスト: WebRTC接続エラー " + (err && err.type ? err.type : ""));
+                onWebrtcLeave(conn);
+              });
+              if (conn.peerConnection) {
+                conn.peerConnection.oniceconnectionstatechange = function () {
+                  var st = conn.peerConnection.iceConnectionState;
+                  diag("ホスト: ICE状態 " + st);
+                  if (st === "failed" || st === "closed") onWebrtcLeave(conn);
+                };
+              }
+            });
+            peer.on("error", function (err) {
+              if (peer !== thisPeer || role !== "host") return;
+              diag("ホスト: PeerJSエラー " + err.type);
+              if (err.type === "unavailable-id" && attempt < 5 && humanCount() === 0) { createRoom(attempt + 1, false); return; }
+              if (humanCount() > 0 || mqttHostClients.some(function (c) { return c.connected; })) {
+                renderConnPanel();
+                return;
+              }
+              if (attempt < 3) {
+                setTimeout(function () {
+                  if (role === "host" && peer === thisPeer && humanCount() === 0) createRoom(attempt + 1, true);
+                }, 1800);
+                return;
+              }
+              teardownNet();
+              showLobby("部屋を作れませんでした。ネットワークを確認して、もう一度お試しください。");
+            });
+            peer.on("disconnected", function () {
+              diag("ホスト: PeerJS仲介サーバーから切断、再接続を試します");
+              if (peer === thisPeer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+            });
+          }
+
+          MQTT_BROKERS.forEach(function (broker) {
+            var client = mqttConnect(broker, makeClientId(), "ホスト中継", function (topic, msg) {
+              onMqttGuestMessage(topic, msg);
+            }, function () {
+              if (!relayReadyNoted) { relayReadyNoted = true; note("ok", "中継接続の準備ができました"); }
+              renderConnPanel();
+            }, function () {
+              if (!mqttHostClients.some(function (c) { return c.connected; })) {
+                note("warn", "中継接続が切れました。再接続を試しています…");
+              }
+              renderConnPanel();
+            });
+            client.subscribe(topicToHost());
+            client.subscribe(codeTopicToHost());
+            mqttHostClients.push(client);
+          });
+
+          // 生存確認: helloが途絶えた参加者は「切断中」表示にする（席とスコアは残す）
+          sweepTimer = setInterval(function () {
+            var now = Date.now(), changed = false;
+            G.order.forEach(function (id) {
+              var p = G.players[id];
+              if (!p || p.isCPU || p.isHost || !p.connected) return;
+              var webrtcAlive = p.conn && p.conn.open;
+              if (!webrtcAlive && now - p.lastSeen > 20000) {
+                p.connected = false;
+                changed = true;
+                diag("ホスト: 参加者「" + p.name + "」の応答が途絶えたため切断中表示にします");
+                note("warn", p.name + " さんの接続が切れました");
+              }
+            });
+            if (changed) { broadcast(); checkEarlyClose(); }
+          }, 5000);
+
+          tickTimer = setInterval(hostTick, 200);
+          broadcast();
+        }
+        function syncHostPlayer() {
+          if (els.hostPlayToggle.checked) {
+            addPlayer("host-player", hostName, 4, { isHost: true });
+          } else if (G.players["host-player"]) {
+            removePlayer("host-player");
+          }
+        }
+        function onWebrtcLeave(conn) {
+          var id = conn.__guestId;
+          if (!id || !G.players[id]) return;
+          var p = G.players[id];
+          if (p.conn === conn) p.conn = null;
+          diag("ホスト: WebRTC経路が切れました（" + p.name + "）");
+          if (!p.mqttSeen || Date.now() - p.lastSeen > 20000) {
+            if (p.connected) {
+              p.connected = false;
+              note("warn", p.name + " さんの接続が切れました");
+              broadcast();
+              checkEarlyClose();
+            }
+          } else {
+            renderConnPanel();
+          }
+        }
+        function isDuplicate(player, msg) {
+          if (!msg || !msg.msgId || !player) return false;
+          if (player.seenMsgIds[msg.msgId]) return true;
+          player.seenMsgIds[msg.msgId] = true;
+          var keys = Object.keys(player.seenMsgIds);
+          if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete player.seenMsgIds[k]; });
+          return false;
+        }
+        function handleHello(id, data, conn, codeOnly, via) {
+          if (G.kicked[id]) {
+            sendNoticeTo(id, codeOnly, { type: "kicked" });
+            if (conn && conn.open) { try { conn.send({ type: "private", data: { type: "kicked" } }); } catch (e) {} }
+            return;
+          }
+          var existing = G.players[id];
+          if (!existing && G.locked) {
+            diag("ホスト: ロック中のため新規参加を断りました");
+            sendNoticeTo(id, codeOnly, { type: "locked" });
+            if (conn && conn.open) { try { conn.send({ type: "private", data: { type: "locked" } }); } catch (e) {} }
+            return;
+          }
+          var name = cleanName(data && data.name, "ゲスト");
+          var avatar = (data && typeof data.avatar === "number" && AVATARS[data.avatar]) ? data.avatar : 0;
+          var wasNew = !existing;
+          var wasOffline = existing && !existing.connected;
+          var p = addPlayer(id, name, avatar, { codeOnly: codeOnly });
+          if (conn) p.conn = conn;
+          if (via === "mqtt") p.mqttSeen = true;
+          p.lastSeen = Date.now();
+          if (wasNew) {
+            diag("ホスト: 参加を検知（" + name + "、経路: " + via + (codeOnly ? "、コードのみ" : "、秘密つき") + "）");
+            note("ok", name + " さんが参加しました");
+            toast(name + " さんが参加しました");
+            broadcast();
+          } else if (wasOffline) {
+            diag("ホスト: 参加者が再接続しました（" + name + "）");
+            note("ok", name + " さんが戻ってきました");
+            broadcast();
+          } else {
+            // helloごとに最新状態を返す（再接続・取りこぼし対策）
+            G.seq++;
+            var state = buildState();
+            if (p.conn && p.conn.open) { try { p.conn.send(state); } catch (e) {} }
+            var payload = { kind: "state", state: state, proof: stateProof(state, "") };
+            mqttHostClients.forEach(function (c) {
+              c.publish(topicToGuests(), payload, false);
+              if (p.codeOnly) c.publish(codeTopicToGuests(), { kind: "state", state: state }, false);
+            });
+          }
+          // 描く人にはお題候補を、途中参加者には絵の全体を再送する
+          if (G.phase === "choose" && G.drawerId === id) {
+            sendPrivate(p, { type: "topicChoices", round: G.round, choices: G.topicOptions.map(function (t) { return t[0]; }) });
+          }
+          sendStrokesSnapshot(p);
+        }
+        function onMqttGuestMessage(topic, msg) {
+          if (role !== "host" || !msg || typeof msg.from !== "string" || !msg.from) return;
+          var codeOnly = topic === codeTopicToHost();
+          if (!codeOnly && msg.proof !== proofFor(msg)) {
+            diag("ホスト: 証明が合わない中継メッセージを無視しました");
+            return;
+          }
+          if (msg.type === "hello") {
+            handleHello(msg.from, msg, null, codeOnly, "mqtt");
+          } else {
+            onGuestData(msg.from, msg, null);
+          }
+        }
+        function onGuestData(id, data, conn) {
+          if (!data || typeof data !== "object") return;
+          if (data.type === "hello") {
+            var codeOnly = !(data.k && data.k === roomSecret);
+            handleHello(id, data, conn, codeOnly, "webrtc");
+            return;
+          }
+          var p = G.players[id];
+          if (!p) { diag("ホスト: 未登録の参加者からの" + data.type + "を無視"); return; }
+          p.lastSeen = Date.now();
+          if (!p.connected) { p.connected = true; broadcast(); }
+          if (conn) p.conn = conn;
+          if (isDuplicate(p, data)) return;
+          if (data.type === "leave") {
+            diag("ホスト: 参加者が退出しました（" + p.name + "）");
+            note("info", p.name + " さんが退出しました");
+            removePlayer(id);
+            broadcast();
+            checkEarlyClose();
+          } else if (data.type === "answer" || data.type === "guess") {
+            recordAnswer(id, data.choice);
+          } else if (data.type === "chooseTopic") {
+            if (id === G.drawerId) chooseTopic(data.index);
+          } else if (data.type === "stroke") {
+            if (id === G.drawerId) applyStrokeChunk(data);
+          } else if (data.type === "undo") {
+            if (id === G.drawerId) undoStroke();
+          } else if (data.type === "clear") {
+            if (id === G.drawerId) clearStrokes();
+          }
+        }
+
+        // ---- ホスト: ゲーム進行 ----
+        function parseCustomQuiz(text) {
+          var out = [], bad = 0;
+          String(text || "").split(/\n/).forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            var parts = line.split(/[｜|]/).map(function (s) { return s.trim(); });
+            if (parts.length === 5 && parts.every(Boolean)) out.push(parts);
+            else bad++;
+          });
+          return { questions: out, bad: bad };
+        }
+        function scoreFor(remainingMs, timeLimitSec) {
+          var ratio = Math.max(0, Math.min(1, remainingMs / (timeLimitSec * 1000)));
+          return 500 + Math.round(500 * ratio);
+        }
+        function clearCpuTimers() {
+          Object.keys(G.cpuTimers).forEach(function (id) { clearTimeout(G.cpuTimers[id]); });
+          G.cpuTimers = {};
+        }
+        function startGame(mode) {
+          clearCpuTimers();
+          G.mode = mode;
+          G.round = 0;
+          G.answers = {};
+          G.order.forEach(function (id) { G.players[id].delta = 0; G.players[id].correct = null; });
+          if (mode === "quiz") {
+            var source = els.quizSourceSel.value;
+            var custom = parseCustomQuiz(els.customQuizInput.value).questions;
+            var pool = source === "custom" ? custom : source === "mix" ? BUILTIN_QUIZ.concat(custom) : BUILTIN_QUIZ;
+            if (pool.length === 0) {
+              toast("自作クイズが入力されていません。設定から入力してください");
+              return false;
+            }
+            var count = Math.min(parseInt(els.quizCountSel.value, 10) || 10, pool.length);
+            G.quiz = shuffle(pool).slice(0, count);
+            G.totalRounds = count;
+            G.settings = { time: parseInt(els.quizTimeSel.value, 10) || 20 };
+            nextQuizQuestion();
+          } else {
+            var humans = G.order.filter(function (id) {
+              var p = G.players[id];
+              return p && !p.isCPU && p.connected;
+            });
+            if (humans.length === 0) {
+              toast("描く人がいません。参加者を待つか「ホストも遊ぶ」をONにしてください");
+              return false;
+            }
+            var roundsSel = els.drawRoundsSel.value;
+            G.totalRounds = roundsSel === "auto"
+              ? Math.min(8, humans.length)
+              : Math.min(8, parseInt(roundsSel, 10) || 4);
+            G.drawerQueue = [];
+            for (var i = 0; i < G.totalRounds; i++) G.drawerQueue.push(humans[i % humans.length]);
+            G.settings = { time: parseInt(els.drawTimeSel.value, 10) || 60 };
+            G.topicPool = shuffle(DRAW_TOPICS);
+            nextDrawRound();
+          }
+          note("info", (mode === "quiz" ? "早押しクイズ" : "お絵描き当て") + "を開始しました");
+          return true;
+        }
+        function resetRoundAnswers() {
+          G.answers = {};
+          G.order.forEach(function (id) { G.players[id].delta = 0; G.players[id].correct = null; });
+          myChoice = -1;
+        }
+        function nextQuizQuestion() {
+          clearCpuTimers();
+          G.round++;
+          resetRoundAnswers();
+          var q = G.quiz[G.round - 1];
+          var choices = shuffle([0, 1, 2, 3].map(function (i) { return { text: q[i + 1], correct: i === 0 }; }));
+          G.correctIndex = choices.findIndex(function (c) { return c.correct; });
+          G.question = { text: q[0], choices: choices.map(function (c) { return c.text; }) };
+          G.phase = "question";
+          G.timeLimit = G.settings.time;
+          G.startedAt = Date.now();
+          G.deadline = G.startedAt + G.timeLimit * 1000;
+          scheduleCpuAnswers();
+          broadcast();
+        }
+        function nextDrawRound() {
+          clearCpuTimers();
+          G.round++;
+          resetRoundAnswers();
+          G.strokes = [];
+          G.strokesVersion++;
+          guestStrokes = {}; seenStrokeEvents = {};
+          // 切断中の描く人は飛ばす
+          while (G.drawerQueue.length > 0) {
+            var candidate = G.drawerQueue[0];
+            var p = G.players[candidate];
+            if (p && p.connected && !p.isCPU) break;
+            G.drawerQueue.shift();
+            G.totalRounds = Math.max(G.round, G.totalRounds - 1);
+          }
+          if (G.drawerQueue.length === 0) { finishGame(); return; }
+          G.drawerId = G.drawerQueue.shift();
+          if (!G.topicPool || G.topicPool.length < 3) G.topicPool = shuffle(DRAW_TOPICS);
+          G.topicOptions = G.topicPool.splice(0, 3);
+          G.topic = null;
+          G.guessChoices = [];
+          G.revealTopic = "";
+          G.phase = "choose";
+          G.timeLimit = 20;
+          G.startedAt = Date.now();
+          G.deadline = G.startedAt + 20000;
+          var drawer = G.players[G.drawerId];
+          sendPrivate(drawer, {
+            type: "topicChoices", round: G.round,
+            choices: G.topicOptions.map(function (t) { return t[0]; })
+          });
+          broadcast();
+        }
+        function chooseTopic(index) {
+          if (G.phase !== "choose") return;
+          if (typeof index !== "number" || !G.topicOptions[index]) index = 0;
+          G.topic = G.topicOptions[index];
+          var choices = shuffle([
+            { text: G.topic[0], correct: true },
+            { text: G.topic[1], correct: false },
+            { text: G.topic[2], correct: false },
+            { text: G.topic[3], correct: false }
+          ]);
+          G.correctIndex = choices.findIndex(function (c) { return c.correct; });
+          G.guessChoices = choices.map(function (c) { return c.text; });
+          G.phase = "draw";
+          G.timeLimit = G.settings.time;
+          G.startedAt = Date.now();
+          G.deadline = G.startedAt + G.timeLimit * 1000;
+          scheduleCpuAnswers();
+          broadcast();
+        }
+        function scheduleCpuAnswers() {
+          G.order.forEach(function (id) {
+            var p = G.players[id];
+            if (!p || !p.isCPU) return;
+            if (G.mode === "draw" && id === G.drawerId) return;
+            var limitMs = G.timeLimit * 1000;
+            var delay = G.mode === "draw"
+              ? 5000 + Math.random() * Math.max(4000, limitMs * 0.65)
+              : 1500 + Math.random() * Math.max(1500, limitMs * 0.75);
+            G.cpuTimers[id] = setTimeout(function () {
+              if (role !== "host") return;
+              if (G.phase !== "question" && G.phase !== "draw") return;
+              var accuracy = G.mode === "draw" ? 0.55 : 0.62;
+              var choice;
+              if (Math.random() < accuracy) {
+                choice = G.correctIndex;
+              } else {
+                var wrong = [0, 1, 2, 3].filter(function (i) { return i !== G.correctIndex; });
+                choice = wrong[Math.floor(Math.random() * wrong.length)];
+              }
+              recordAnswer(id, choice);
+            }, delay);
+          });
+        }
+        function recordAnswer(id, choice) {
+          if (G.phase !== "question" && G.phase !== "draw") return;
+          if (typeof choice !== "number" || choice < 0 || choice > 3) return;
+          var p = G.players[id];
+          if (!p) return;
+          if (G.mode === "draw" && id === G.drawerId) return;
+          if (G.answers[id]) return;
+          if (Date.now() > G.deadline + 600) return;
+          G.answers[id] = { choice: choice, at: Date.now() };
+          broadcast();
+          checkEarlyClose();
+        }
+        function checkEarlyClose() {
+          if (role !== "host") return;
+          if (G.phase !== "question" && G.phase !== "draw") return;
+          var elig = eligibleIds();
+          if (elig.length === 0) return;
+          var allAnswered = elig.every(function (id) { return !!G.answers[id]; });
+          if (allAnswered) revealRound();
+        }
+        function revealRound() {
+          if (G.phase !== "question" && G.phase !== "draw") return;
+          clearCpuTimers();
+          var isDraw = G.phase === "draw";
+          G.distribution = [0, 0, 0, 0];
+          var correctCount = 0;
+          Object.keys(G.answers).forEach(function (id) {
+            var a = G.answers[id];
+            G.distribution[a.choice]++;
+            var p = G.players[id];
+            if (!p) return;
+            p.correct = a.choice === G.correctIndex;
+            if (p.correct) {
+              correctCount++;
+              var pts = scoreFor(G.deadline - a.at, G.timeLimit);
+              p.delta = pts;
+              p.score += pts;
+            } else {
+              p.delta = 0;
+            }
+          });
+          G.order.forEach(function (id) {
+            if (!G.answers[id]) G.players[id].correct = null;
+          });
+          if (isDraw) {
+            G.revealTopic = G.topic ? G.topic[0] : "";
+            var drawer = G.players[G.drawerId];
+            if (drawer) {
+              drawer.delta = correctCount * 200;
+              drawer.score += drawer.delta;
+              drawer.correct = correctCount > 0;
+            }
+            G.phase = "draw-reveal";
+          } else {
+            G.phase = "reveal";
+          }
+          G.deadline = 0;
+          broadcast();
+        }
+        function nextRound() {
+          if (G.round >= G.totalRounds) { finishGame(); return; }
+          if (G.mode === "quiz") nextQuizQuestion();
+          else nextDrawRound();
+        }
+        function finishGame() {
+          clearCpuTimers();
+          G.phase = "final";
+          G.deadline = 0;
+          broadcast();
+        }
+        function backToLobby() {
+          clearCpuTimers();
+          G.phase = "lobby";
+          G.mode = null;
+          G.round = 0; G.totalRounds = 0;
+          G.answers = {}; G.question = null; G.guessChoices = [];
+          G.drawerId = ""; G.strokes = []; guestStrokes = {}; seenStrokeEvents = {};
+          G.deadline = 0;
+          topicChoices = null; myChoice = -1;
+          broadcast();
+        }
+        function hostTick() {
+          if (role !== "host") return;
+          var now = Date.now();
+          if ((G.phase === "question" || G.phase === "draw") && G.deadline && now >= G.deadline) {
+            revealRound();
+            return;
+          }
+          if (G.phase === "choose" && G.deadline && now >= G.deadline) {
+            chooseTopic(0);
+            return;
+          }
+          // 残り時間の同期のため、進行中は1秒ごとに状態を送る
+          if ((G.phase === "question" || G.phase === "draw" || G.phase === "choose") &&
+              now - G.lastBroadcastAt >= 1000) {
+            broadcast();
+            return;
+          }
+          updateTimer();
+        }
+
+        // ---- ホスト: お絵描きストローク ----
+        function applyStrokeChunk(data) {
+          if (G.phase !== "draw") return;
+          if (!data.strokeId || !Array.isArray(data.pts) || data.pts.length === 0) return;
+          var pts = data.pts.slice(0, 60).map(function (pt) {
+            return [
+              Math.max(0, Math.min(1000, Math.round(Number(pt[0]) || 0))),
+              Math.max(0, Math.min(1000, Math.round(Number(pt[1]) || 0)))
+            ];
+          });
+          var stroke = null;
+          for (var i = 0; i < G.strokes.length; i++) {
+            if (G.strokes[i].id === data.strokeId) { stroke = G.strokes[i]; break; }
+          }
+          var seq = typeof data.seq === "number" ? data.seq : 0;
+          if (!stroke) {
+            stroke = {
+              id: String(data.strokeId).slice(0, 40),
+              color: /^#[0-9a-f]{6}$/i.test(data.color || "") ? data.color : "#222222",
+              width: Math.max(2, Math.min(40, Number(data.width) || 10)),
+              pts: [], lastSeq: -1
+            };
+            G.strokes.push(stroke);
+            if (G.strokes.length > 400) G.strokes.splice(0, G.strokes.length - 400);
+          }
+          if (seq <= stroke.lastSeq) return;
+          stroke.lastSeq = seq;
+          stroke.pts = stroke.pts.concat(pts).slice(-3000);
+          G.strokesVersion++;
+          broadcastStrokeEvent({
+            action: "chunk", round: G.round, strokeId: stroke.id, seq: seq,
+            color: stroke.color, width: stroke.width, pts: pts
+          });
+        }
+        function undoStroke() {
+          if (G.phase !== "draw" || G.strokes.length === 0) return;
+          G.strokes.pop();
+          G.strokesVersion++;
+          broadcastStrokeEvent({ action: "reset", round: G.round, strokes: snapshotStrokes() });
+        }
+        function clearStrokes() {
+          if (G.phase !== "draw") return;
+          G.strokes = [];
+          G.strokesVersion++;
+          broadcastStrokeEvent({ action: "reset", round: G.round, strokes: [] });
+        }
+        function snapshotStrokes() {
+          return G.strokes.map(function (s) {
+            return { id: s.id, color: s.color, width: s.width, pts: s.pts, lastSeq: s.lastSeq };
+          });
+        }
+        function kickPlayer(id) {
+          var p = G.players[id];
+          if (!p || p.isHost || p.isCPU) return;
+          G.kicked[id] = true;
+          sendPrivate(p, { type: "kicked" });
+          if (p.conn) { try { p.conn.close(); } catch (e) {} }
+          diag("ホスト: 参加者をキックしました（" + p.name + "）");
+          note("warn", p.name + " さんを退出させました");
+          removePlayer(id);
+          broadcast();
+          checkEarlyClose();
+        }
+        function addCpu() {
+          var cpuCount = G.order.filter(function (id) { return G.players[id].isCPU; }).length;
+          if (cpuCount >= 8) { toast("CPUは8人までです"); return; }
+          var id = "cpu-" + Date.now() + "-" + cpuCount;
+          addPlayer(id, CPU_NAMES[cpuCount % CPU_NAMES.length], cpuCount % AVATARS.length, { isCPU: true });
+          broadcast();
+        }
+        function removeCpu() {
+          var cpus = G.order.filter(function (id) { return G.players[id].isCPU; });
+          if (cpus.length === 0) { toast("CPUはいません"); return; }
+          removePlayer(cpus[cpus.length - 1]);
+          broadcast();
+          checkEarlyClose();
+        }
+
+        // ---- ゲスト ----
+        function sendToHost(obj) {
+          var msg = { type: obj.type, from: guestClientId, msgId: guestClientId + "-" + (++msgCounter) };
+          Object.keys(obj).forEach(function (k) { if (k !== "type") msg[k] = obj[k]; });
+          if (roomSecret) msg.proof = proofFor(msg);
+          var sent = [];
+          if (hostConn && hostConn.open) {
+            try { hostConn.send(msg); sent.push("WebRTC"); } catch (e) {}
+          }
+          var topic = roomSecret ? topicToHost() : codeTopicToHost();
+          mqttGuestClients.forEach(function (c) {
+            if (c.publish(topic, msg, true)) sent.push(c.name);
+          });
+          if (obj.type !== "stroke") {
+            diag("ゲスト: " + obj.type + "を送信（経路: " + (sent.join(", ") || "なし。再接続時に再送") + "）");
+          }
+          return sent.length > 0;
+        }
+        function sendHello() {
+          if (role !== "guest" || notice) return;
+          if (hostConn && hostConn.open) {
+            try {
+              hostConn.send({ type: "hello", from: guestClientId, k: roomSecret, name: guestName, avatar: guestAvatar });
+            } catch (e) {}
+          }
+          var topic = roomSecret ? topicToHost() : codeTopicToHost();
+          var hello = {
+            type: "hello", from: guestClientId, msgId: guestClientId + "-h" + (++msgCounter),
+            name: guestName, avatar: guestAvatar
+          };
+          if (roomSecret) hello.proof = proofFor(hello);
+          mqttGuestClients.forEach(function (c) {
+            if (c.connected) c.publish(topic, hello, false);
+          });
+        }
+        function onPrivateData(data) {
+          if (!data || typeof data !== "object") return;
+          if (data.type === "topicChoices") {
+            topicChoices = data.choices || [];
+            topicChoicesRound = data.round;
+            stageKey = "";
+            renderAll();
+          } else if (data.type === "strokes") {
+            guestStrokes = {};
+            (data.strokes || []).forEach(function (s) { guestStrokes[s.id] = s; });
+            redrawCanvas();
+          } else if (data.type === "kicked") {
+            notice = "ホストにより退出させられました";
+            hostConnected = false;
+            note("error", notice);
+            stageKey = "";
+            renderAll();
+          } else if (data.type === "locked") {
+            notice = "参加受付がロックされています";
+            hostConnected = false;
+            note("error", notice);
+            stageKey = "";
+            renderAll();
+          }
+        }
+        function onStrokeEvent(ev) {
+          if (!ev || ev.kind !== "stroke-event") return;
+          if (ev.eventId && seenStrokeEvents[ev.eventId]) return;
+          if (ev.eventId) {
+            seenStrokeEvents[ev.eventId] = true;
+            var keys = Object.keys(seenStrokeEvents);
+            if (keys.length > 2000) keys.slice(0, keys.length - 2000).forEach(function (k) { delete seenStrokeEvents[k]; });
+          }
+          if (view && typeof ev.round === "number" && ev.round !== view.round) return;
+          if (ev.action === "reset") {
+            guestStrokes = {};
+            (ev.strokes || []).forEach(function (s) { guestStrokes[s.id] = s; });
+            redrawCanvas();
+          } else if (ev.action === "chunk") {
+            var stroke = guestStrokes[ev.strokeId];
+            if (!stroke) {
+              stroke = guestStrokes[ev.strokeId] = {
+                id: ev.strokeId, color: ev.color, width: ev.width, pts: [], lastSeq: -1
+              };
+            }
+            if (typeof ev.seq === "number" && ev.seq <= stroke.lastSeq) return;
+            stroke.lastSeq = ev.seq;
+            stroke.pts = stroke.pts.concat(ev.pts || []);
+            drawSegment(stroke, ev.pts || []);
+          }
+        }
+        function handleGuestMessage(data, via) {
+          if (!data || typeof data !== "object") return;
+          if (data.type === "bye") {
+            hostConnected = false;
+            diag("ゲスト: ホストが部屋を閉じました");
+            note("error", "ホストが部屋を閉じました");
+            notice = "ホストが部屋を閉じました";
+            stageKey = "";
+            renderAll();
+            return;
+          }
+          if (data.type === "private") { onPrivateData(data.data); return; }
+          if (data.kind === "stroke-event") { onStrokeEvent(data); return; }
+          if (data.type !== "state") return;
+          if (typeof data.seq === "number" && stateReceived && data.seq <= lastStateSeq) return;
+          if (typeof data.seq === "number") lastStateSeq = data.seq;
+          var first = !stateReceived;
+          stateReceived = true;
+          hostConnected = true;
+          joinTimedOut = false;
+          lastStateAt = Date.now();
+          clockOffset = (data.hostNow || Date.now()) - Date.now();
+          var prevPhase = view ? view.phase + ":" + view.round : "";
+          view = data;
+          if (data.phase + ":" + data.round !== prevPhase) {
+            if (myChoiceRound !== data.round || data.phase === "lobby") myChoice = -1;
+            if (data.phase !== "choose") { /* お題候補は次のラウンドまで保持しない */ }
+            if (data.phase === "choose" && topicChoicesRound !== data.round) topicChoices = null;
+            if (data.phase === "draw" && prevPhase.indexOf("draw:") !== 0) {
+              guestStrokes = {}; seenStrokeEvents = {};
+            }
+          }
+          if (first) {
+            diag("ゲスト: 状態を受信、接続成立（経路: " + via + "）");
+            if (via === "WebRTC") directState = "ok";
+            note("ok", "つながりました（" + (via === "WebRTC" ? "直接接続" : "中継接続") + "）");
+            toast("部屋に参加しました");
+          }
+          renderAll();
+        }
+        function joinRoom(code, secret) {
+          code = (code || "").trim().toLowerCase();
+          roomSecret = typeof secret === "string" ? secret : "";
+          if (!code) { showLobby("参加コードを入力するか、参加リンクを開いてください。"); return; }
+          guestName = cleanName(els.guestNameInput.value, "ゲスト");
+          store("party-guest-name", els.guestNameInput.value.trim());
+          store("party-guest-avatar", String(guestAvatar));
+          teardownNet();
+          role = "guest";
+          roomCode = code;
+          hostConnected = false; stateReceived = false; joinTimedOut = false;
+          joinStartedAt = Date.now(); lastStateSeq = -1; lastStateAt = 0;
+          guestClientId = makeClientId();
+          myKey = publicKey(guestClientId);
+          view = null; notice = ""; myChoice = -1; topicChoices = null;
+          guestStrokes = {}; seenStrokeEvents = {}; stageKey = "";
+          resetConnLog();
+          showRoom();
+          var session = ++joinSession;
+          diag("ゲスト: 参加開始 部屋コード=" + roomCode + " 秘密=" + (roomSecret ? "あり（" + roomSecret.length + "文字）" : "なし（コードのみ参加）"));
+          note("trying", "部屋に接続しています…");
+          diag("ゲスト: ブラウザ " + navigator.userAgent);
+          diag("ゲスト: オンライン状態 " + (navigator.onLine ? "online" : "offline"));
+          renderAll();
+
+          MQTT_BROKERS.forEach(function (broker) {
+            var client = mqttConnect(broker, guestClientId, "ゲスト中継", function (topic, msg, c) {
+              if (session !== joinSession || !msg) return;
+              if (msg.kind === "state") {
+                if (roomSecret && msg.proof !== stateProof(msg.state, "")) {
+                  diag("ゲスト: 証明が合わない状態データを無視しました");
+                  return;
+                }
+                handleGuestMessage(msg.state, "中継 " + c.name);
+              } else if (msg.kind === "private" && msg.to === guestClientId) {
+                if (roomSecret && msg.proof !== privateProof(msg.data, guestClientId, msg.nonce)) {
+                  diag("ゲスト: 証明が合わない個人宛てデータを無視しました");
+                  return;
+                }
+                onPrivateData(msg.data);
+              } else if (msg.kind === "stroke-event") {
+                onStrokeEvent(msg);
+              } else if (msg.kind === "bye") {
+                handleGuestMessage({ type: "bye" }, "中継 " + c.name);
+              }
+            }, function () {
+              if (session !== joinSession) return;
+              if (!relayReadyNoted) { relayReadyNoted = true; note("ok", "中継接続が使えるようになりました"); }
+              sendHello();
+              renderConnPanel();
+            }, function () {
+              if (session !== joinSession) return;
+              if (!mqttGuestClients.some(function (c) { return c.connected; })) {
+                note("warn", "中継接続が切れました。再接続を試しています…");
+              }
+              renderConnPanel();
+            });
+            client.subscribe(roomSecret ? topicToGuests() : codeTopicToGuests());
+            client.subscribe(privateTopicFor(guestClientId, !roomSecret));
+            mqttGuestClients.push(client);
+          });
+          helloTimer = setInterval(function () {
+            if (session !== joinSession) return;
+            sendHello();
+            renderConnPanel();
+          }, 3000);
+          tickTimer = setInterval(updateTimer, 200);
+
+          if (typeof window.Peer === "undefined") {
+            directState = "unavailable";
+            diag("ゲスト: PeerJSライブラリ未読込のためWebRTCは使えません。中継経路のみで参加します");
+            note("warn", "直接接続は使えません。中継接続でつなぎます");
+          } else {
+            attemptWebRtc(session, 0);
+          }
+          watchdogTimer = setInterval(function () {
+            if (session !== joinSession || role !== "guest") return;
+            if (!stateReceived && !joinTimedOut && !notice && Date.now() - joinStartedAt > 40000) {
+              joinTimedOut = true;
+              diag("ゲスト: 40秒経っても状態が届いていません。試行は続けます");
+              note("warn", "まだつながっていません。試し続けています…");
+              stageKey = "";
+              renderAll();
+            }
+            if (stateReceived && hostConnected && Date.now() - lastStateAt > 25000) {
+              hostConnected = false;
+              diag("ゲスト: ホストからの応答が途絶えました。再接続を試しています");
+              note("warn", "接続が切れました。再接続を試しています…");
+              renderAll();
+            }
+          }, 2000);
+        }
+        function attemptWebRtc(session, attempt) {
+          if (session !== joinSession || role !== "guest") return;
+          var relayOnly = attempt === 1;
+          directState = "trying";
+          diag("ゲスト: WebRTC " + (relayOnly ? "中継サーバー経由（TURN強制）" : "直接接続") + "を試行");
+          peer = new Peer(peerOptions(relayOnly));
+          var thisPeer = peer;
+          peer.on("open", function (id) {
+            if (session !== joinSession || peer !== thisPeer) return;
+            diag("ゲスト: PeerJS仲介サーバーに登録完了（" + id + "）、ホストへ接続");
+            hostConn = peer.connect(PEER_PREFIX + roomCode, { serialization: "json" });
+            var conn = hostConn;
+            conn.on("open", function () {
+              if (session !== joinSession) return;
+              directState = "ok";
+              diag("ゲスト: WebRTCデータ接続が開きました。hello送信");
+              sendHello();
+              renderConnPanel();
+            });
+            conn.on("data", function (data) {
+              if (session === joinSession) handleGuestMessage(data, "WebRTC");
+            });
+            conn.on("close", function () {
+              diag("ゲスト: WebRTC接続が閉じました");
+              if (hostConn === conn) hostConn = null;
+              renderConnPanel();
+            });
+            conn.on("error", function (err) {
+              diag("ゲスト: WebRTC接続エラー " + (err && err.type ? err.type : ""));
+            });
+            if (conn.peerConnection) {
+              conn.peerConnection.oniceconnectionstatechange = function () {
+                diag("ゲスト: ICE状態 " + conn.peerConnection.iceConnectionState);
+              };
+            }
+          });
+          peer.on("error", function (err) {
+            if (session !== joinSession || peer !== thisPeer) return;
+            diag("ゲスト: PeerJSエラー " + err.type +
+              (err.type === "peer-unavailable" ? "（仲介サーバー上にホストがいません。中継経路を続けます）" : ""));
+          });
+          peer.on("disconnected", function () {
+            diag("ゲスト: PeerJS仲介サーバーから切断");
+            if (peer === thisPeer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+          });
+          clearTimeout(phaseTimer);
+          phaseTimer = setTimeout(function () {
+            if (session !== joinSession || role !== "guest") return;
+            if (hostConn && hostConn.open) return;
+            diag("ゲスト: WebRTC " + (relayOnly ? "中継経由" : "直接接続") + "は時間内に開きませんでした");
+            if (attempt !== 0 && !stateReceived) {
+              directState = "failed";
+              note("warn", "直接接続はつながりませんでした。中継接続で試し続けています");
+            }
+            if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+            if (attempt === 0) attemptWebRtc(session, 1);
+            else if (!stateReceived) phaseTimer = setTimeout(function () { attemptWebRtc(session, 0); }, 15000);
+            renderConnPanel();
+          }, relayOnly ? 12000 : 10000);
+        }
+
+        // ---- 描画（ステージ） ----
+        function avatarHtml(avatarIdx, small) {
+          var a = AVATARS[avatarIdx] || AVATARS[0];
+          return '<span class="avatar' + (small ? " small" : "") + '" style="background:' + a.color + '" aria-hidden="true">' + a.shape + "</span>";
+        }
+        function myPlayer() {
+          if (!view) return null;
+          for (var i = 0; i < view.players.length; i++) {
+            if (view.players[i].key === myKey) return view.players[i];
+          }
+          return null;
+        }
+        function isDrawer() {
+          return !!(view && view.drawer && view.drawer.key === myKey);
+        }
+        function canAnswer() {
+          if (!view) return false;
+          if (view.phase === "question") return !!myPlayer() && myChoice < 0;
+          if (view.phase === "draw") return !!myPlayer() && !isDrawer() && myChoice < 0;
+          return false;
+        }
+        function tilesHtml(choices, reveal) {
+          var dist = view.distribution || [0, 0, 0, 0];
+          return '<div class="tiles">' + choices.map(function (text, i) {
+            var cls = "tile t" + i;
+            if (reveal) {
+              if (i === view.correctIndex) cls += " mine";
+              else cls += " dim";
+            } else if (myChoice === i) cls += " mine";
+            else if (myChoice >= 0) cls += " dim";
+            var disabled = reveal || !canAnswer() ? " disabled" : "";
+            var mark = reveal && i === view.correctIndex ? " ✓" : "";
+            var distHtml = reveal ? '<span class="dist">' + dist[i] + "人</span>" : "";
+            return '<button type="button" class="' + cls + '" data-action="answer" data-choice="' + i + '"' + disabled + ">" +
+              '<span class="shape" aria-hidden="true">' + SHAPES[i] + "</span><span>" + esc(text) + mark + "</span>" + distHtml + "</button>";
+          }).join("") + "</div>";
+        }
+        function rankingHtml(showDelta) {
+          if (!view || view.players.length === 0) return "";
+          return '<ol class="ranking">' + view.players.map(function (p, i) {
+            var delta = showDelta && p.delta ? '<span class="delta">+' + p.delta + "</span>" : "";
+            var correct = showDelta && p.correct === true ? " ✓" : showDelta && p.correct === false ? " ✗" : "";
+            return '<li class="' + (p.key === myKey ? "me" : "") + '">' +
+              '<span class="rank">' + (i + 1) + "位</span>" + avatarHtml(p.avatar, true) +
+              "<span>" + esc(p.name) + correct + "</span>" + delta +
+              '<span class="score">' + p.score + "点</span></li>";
+          }).join("") + "</ol>";
+        }
+        function resultBannerHtml() {
+          var me = myPlayer();
+          if (!me) return '<div class="result-banner info">正解発表</div>';
+          if (view.mode === "draw" && isDrawer()) {
+            return me.delta > 0
+              ? '<div class="result-banner good">当ててもらえました！ +' + me.delta + "点</div>"
+              : '<div class="result-banner bad">誰にも当ててもらえませんでした…</div>';
+          }
+          if (me.correct === true) return '<div class="result-banner good">正解！ +' + me.delta + "点</div>";
+          if (me.correct === false) return '<div class="result-banner bad">残念…不正解でした</div>';
+          return '<div class="result-banner info">時間切れでした</div>';
+        }
+        function podiumHtml() {
+          var top = view.players.slice(0, 3);
+          if (top.length === 0) return '<div class="stage-msg"><p class="big">ゲーム終了</p></div>';
+          var order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : [top[0]];
+          var places = top.length >= 3 ? [2, 1, 3] : top.length === 2 ? [2, 1] : [1];
+          var html = '<div class="stage-msg" style="padding-bottom:0"><p class="big">最終結果</p>' +
+            "<p>" + (view.mode === "quiz" ? "早押しクイズ" : "お絵描き当て") + "の優勝は " + esc(top[0].name) + " さんです！</p></div>";
+          html += '<div class="podium">' + order.map(function (p, i) {
+            return '<div class="place p' + places[i] + '">' + avatarHtml(p.avatar, false) +
+              '<div class="who">' + esc(p.name) + '</div><div class="pts">' + p.score + "点</div>" +
+              '<div class="block">' + places[i] + "</div></div>";
+          }).join("") + "</div>";
+          html += rankingHtml(false);
+          return html;
+        }
+        var DRAW_COLORS = ["#222222", "#e21b3c", "#1368ce", "#26890c", "#d89e00", "#7b2ff7", "#e5488c", "#ffffff"];
+        function drawToolsHtml() {
+          var swatches = DRAW_COLORS.map(function (c) {
+            var label = c === "#ffffff" ? "消しゴム（白）" : "色 " + c;
+            return '<button type="button" class="swatch' + (drawTool.color === c ? " selected" : "") +
+              '" data-action="color" data-color="' + c + '" style="background:' + c + '" aria-label="' + label + '"></button>';
+          }).join("");
+          var widths = [5, 10, 20].map(function (w) {
+            return '<button type="button" class="width-btn' + (drawTool.width === w ? " selected" : "") +
+              '" data-action="width" data-width="' + w + '" aria-label="太さ ' + w + '"><i style="height:' + Math.max(3, w / 2) + 'px"></i></button>';
+          }).join("");
+          return '<div class="draw-tools">' + swatches + widths +
+            '<button type="button" class="btn small" data-action="undo">元に戻す</button>' +
+            '<button type="button" class="btn small" data-action="clear">全消し</button></div>';
+        }
+        function canvasHtml(drawable) {
+          return '<div class="canvas-wrap"><canvas class="draw' + (drawable ? " drawable" : "") +
+            '" id="drawCanvas" width="800" height="600" aria-label="お絵描きキャンバス"></canvas></div>';
+        }
+        function stageHtml() {
+          if (notice) {
+            var retry = role === "guest" && notice.indexOf("ロック") >= 0
+              ? '<div class="btn-row" style="max-width:320px;margin:18px auto 0"><button type="button" class="btn primary" data-action="rejoin">もう一度参加を試す</button></div>'
+              : "";
+            return '<div class="stage-msg"><p class="big">' + esc(notice) + "</p>" +
+              "<p>「部屋を出る」からロビーに戻れます。</p>" + retry + "</div>";
+          }
+          if (role === "guest" && !stateReceived) {
+            return '<div class="stage-msg"><p class="big">部屋に接続しています…</p>' +
+              "<p>部屋コード: " + esc(roomCode.toUpperCase()) + "<br>ホストのタブが開いているか確認してください。" +
+              (joinTimedOut ? "<br>LINEなどアプリ内ブラウザの場合は、通常のブラウザで開き直してください。" : "") +
+              "</p></div>";
+          }
+          if (!view || view.phase === "lobby") {
+            if (role === "host") {
+              var n = view ? view.players.length : 0;
+              return '<div class="stage-msg"><p class="big">参加者を待っています</p>' +
+                "<p>QRコードを読み取るか、参加コード <strong>" + esc(roomCode.toUpperCase()) + "</strong> を入力してもらってください。<br>" +
+                "右の設定でモードを選んで「ゲームスタート」を押すと始まります（現在 " + n + "人）。</p></div>" +
+                rankingHtml(false);
+            }
+            return '<div class="stage-msg"><p class="big">ホストの開始を待っています</p>' +
+              "<p>まもなくゲームが始まります。このままお待ちください。</p></div>" + rankingHtml(false);
+          }
+          if (view.phase === "question") {
+            var answeredNote = myChoice >= 0
+              ? '<p class="drawer-banner">回答を受け付けました。みんなの回答を待っています…</p>'
+              : myPlayer() ? "" : '<p class="drawer-banner">観戦中です</p>';
+            return '<p class="question-text">' + esc(view.question.text) + "</p>" +
+              tilesHtml(view.question.choices, false) + answeredNote;
+          }
+          if (view.phase === "reveal") {
+            return resultBannerHtml() +
+              '<p class="question-text" style="font-size:clamp(19px,3.4vw,28px)">' + esc(view.question.text) + "</p>" +
+              tilesHtml(view.question.choices, true) + rankingHtml(true);
+          }
+          if (view.phase === "choose") {
+            if (isDrawer()) {
+              if (!topicChoices) {
+                return '<div class="stage-msg"><p class="big">あなたが描く人です</p><p>お題候補を受け取っています…</p></div>';
+              }
+              return '<div class="stage-msg" style="padding-bottom:6px"><p class="big">あなたが描く人です</p>' +
+                "<p>秘密のお題を1つ選んでください（他の人には見えません）</p></div>" +
+                '<div class="topic-choices">' + topicChoices.map(function (word, i) {
+                  return '<button type="button" class="btn topic-choice" data-action="topic" data-index="' + i + '">' + esc(word) + "</button>";
+                }).join("") + "</div>";
+            }
+            return '<div class="stage-msg"><p class="big">' + esc(view.drawer ? view.drawer.name : "") + " さんがお題を選んでいます</p>" +
+              "<p>描く準備を待ってください。</p></div>" + rankingHtml(false);
+          }
+          if (view.phase === "draw") {
+            var drawerName = view.drawer ? view.drawer.name : "";
+            if (isDrawer()) {
+              var myTopic = topicChoices && G.topic && role === "host" ? G.topic[0] : (window.__myTopic || "");
+              return '<p class="drawer-banner">お題「' + esc(myTopic || "（選んだお題）") + "」を描いてください</p>" +
+                canvasHtml(true) + drawToolsHtml() +
+                '<p class="hint" style="text-align:center">当てた人が多いほど、あなたにも得点が入ります（1人につき200点）</p>';
+            }
+            var guessNote = myChoice >= 0
+              ? '<p class="drawer-banner">予想を受け付けました。結果を待っています…</p>'
+              : myPlayer() ? "" : '<p class="drawer-banner">観戦中です</p>';
+            return '<p class="drawer-banner">' + esc(drawerName) + " さんが描いています。何の絵でしょう？</p>" +
+              canvasHtml(false) +
+              '<div class="guess-area"><h3>4択で当てよう（早いほど高得点）</h3>' +
+              tilesHtml(view.guessChoices, false) + "</div>" + guessNote;
+          }
+          if (view.phase === "draw-reveal") {
+            return resultBannerHtml() +
+              '<p class="drawer-banner">お題は「' + esc(view.revealTopic) + "」でした</p>" +
+              canvasHtml(false) +
+              '<div class="guess-area">' + tilesHtml(view.guessChoices, true) + "</div>" +
+              rankingHtml(true);
+          }
+          if (view.phase === "final") return podiumHtml();
+          return "";
+        }
+        function phaseTitle() {
+          if (!view) return role === "host" ? "ロビー" : "接続中";
+          switch (view.phase) {
+            case "lobby": return "ロビー";
+            case "question": return "早押しクイズ";
+            case "reveal": return "正解発表";
+            case "choose": return "お絵描き当て";
+            case "draw": return "お絵描き当て";
+            case "draw-reveal": return "答え合わせ";
+            case "final": return "最終結果";
+            default: return "パーティーゲーム";
+          }
+        }
+        function renderStage() {
+          var key = [role, notice, stateReceived, view ? view.phase : "", view ? view.round : "",
+            view ? view.mode : "", myChoice, isDrawer(), topicChoices ? topicChoices.join("/") : "",
+            view && view.phase !== "draw" ? view.players.map(function (p) { return p.key + p.score + (p.answered ? "a" : ""); }).join(",") : ""
+          ].join("|");
+          els.phaseLabel.textContent = phaseTitle();
+          if (view && view.totalRounds > 0 && view.phase !== "lobby") {
+            els.roundLabel.hidden = false;
+            els.roundLabel.textContent = (view.mode === "quiz" ? "第" + view.round + "問" : "ラウンド " + view.round) + " / " + view.totalRounds;
+          } else {
+            els.roundLabel.hidden = true;
+          }
+          updateAnsweredLabel();
+          if (key === stageKey) { updateTimer(); return; }
+          stageKey = key;
+          els.stageBody.innerHTML = stageHtml();
+          setupCanvas();
+          updateTimer();
+        }
+        function updateAnsweredLabel() {
+          if (view && (view.phase === "question" || view.phase === "draw")) {
+            els.answeredLabel.textContent = "回答 " + view.answeredCount + " / " + view.answererCount + "人";
+          } else {
+            els.answeredLabel.textContent = "";
+          }
+        }
+        function updateTimer() {
+          var timed = view && view.deadline && (view.phase === "question" || view.phase === "draw" || view.phase === "choose");
+          els.timerWrap.hidden = !timed;
+          if (!timed) return;
+          var now = Date.now() + (role === "guest" ? clockOffset : 0);
+          var remainMs = Math.max(0, view.deadline - now);
+          var sec = Math.ceil(remainMs / 1000);
+          els.timerNum.textContent = sec;
+          var ratio = view.timeLimit ? remainMs / (view.timeLimit * 1000) : 0;
+          els.timerFill.style.width = Math.max(0, Math.min(100, ratio * 100)) + "%";
+          var urgent = sec <= 5;
+          els.timerNum.classList.toggle("urgent", urgent);
+          els.timerFill.classList.toggle("urgent", urgent);
+        }
+        function renderPlayers() {
+          var players = view ? view.players : [];
+          els.playerCount.textContent = players.length ? "（" + players.length + "人）" : "";
+          els.playerEmpty.hidden = players.length > 0;
+          els.playerList.innerHTML = players.map(function (p) {
+            var tags = "";
+            if (p.isHost) tags += '<span class="tag">ホスト</span>';
+            if (p.isCPU) tags += '<span class="tag">CPU</span>';
+            if (!p.connected) tags += '<span class="tag">切断中</span>';
+            if (view && view.drawer && view.drawer.key === p.key &&
+                (view.phase === "choose" || view.phase === "draw")) tags += '<span class="tag">描く人</span>';
+            if (p.answered && view && (view.phase === "question" || view.phase === "draw")) tags += '<span class="tag">回答済み</span>';
+            var kick = "";
+            if (role === "host" && !p.isHost && !p.isCPU) {
+              var realId = G.order.filter(function (id) { return G.players[id].key === p.key; })[0];
+              if (realId) kick = '<button type="button" class="btn kick" data-kick="' + esc(realId) + '">キック</button>';
+            }
+            return '<li class="' + (p.connected ? "" : "offline") + '">' + avatarHtml(p.avatar, true) +
+              '<span class="pname">' + esc(p.name) + "</span>" + tags +
+              '<span class="pscore">' + p.score + "点</span>" + kick + "</li>";
+          }).join("");
+        }
+        function renderHostControls() {
+          if (role !== "host" || !view) { els.hostControls.hidden = true; return; }
+          var phase = view.phase;
+          var html = '<span class="label">ホスト操作</span>';
+          if (phase === "question" || phase === "draw") {
+            html += '<button type="button" class="btn primary" data-host="close">今すぐ締め切る</button>';
+          } else if (phase === "choose") {
+            html += '<button type="button" class="btn primary" data-host="close">お題を自動で決める</button>';
+          } else if (phase === "reveal" || phase === "draw-reveal") {
+            var last = view.round >= view.totalRounds;
+            html += '<button type="button" class="btn primary" data-host="next">' + (last ? "最終結果へ" : "次へ") + "</button>";
+          } else if (phase === "final") {
+            html += '<button type="button" class="btn primary" data-host="again">もう一度（同じモード）</button>';
+          }
+          if (phase !== "lobby" && phase !== "final") {
+            html += '<button type="button" class="btn" data-host="finish">終了して結果へ</button>';
+          }
+          if (phase !== "lobby") {
+            html += '<button type="button" class="btn" data-host="lobby">ロビーへ戻る</button>';
+          }
+          els.hostControls.innerHTML = html;
+          els.hostControls.hidden = phase === "lobby";
+          els.setupCard.hidden = phase !== "lobby";
+          els.inviteCard.hidden = false;
+        }
+        function renderAll() {
+          renderStage();
+          renderPlayers();
+          renderHostControls();
+          renderConnPanel();
+        }
+
+        // ---- キャンバス ----
+        function getCanvas() { return document.getElementById("drawCanvas"); }
+        function drawStrokeOn(ctx, stroke, canvas) {
+          if (!stroke.pts || stroke.pts.length === 0) return;
+          ctx.strokeStyle = stroke.color;
+          ctx.fillStyle = stroke.color;
+          ctx.lineWidth = stroke.width / 1000 * canvas.width;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          var sx = canvas.width / 1000, sy = canvas.height / 1000;
+          if (stroke.pts.length === 1) {
+            ctx.beginPath();
+            ctx.arc(stroke.pts[0][0] * sx, stroke.pts[0][1] * sy, ctx.lineWidth / 2, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+          }
+          ctx.beginPath();
+          ctx.moveTo(stroke.pts[0][0] * sx, stroke.pts[0][1] * sy);
+          for (var i = 1; i < stroke.pts.length; i++) {
+            ctx.lineTo(stroke.pts[i][0] * sx, stroke.pts[i][1] * sy);
+          }
+          ctx.stroke();
+        }
+        function redrawCanvas() {
+          var canvas = getCanvas();
+          if (!canvas) return;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          Object.keys(guestStrokes).forEach(function (id) {
+            drawStrokeOn(ctx, guestStrokes[id], canvas);
+          });
+        }
+        function drawSegment(stroke, pts) {
+          var canvas = getCanvas();
+          if (!canvas || pts.length === 0) return;
+          var ctx = canvas.getContext("2d");
+          drawStrokeOn(ctx, { color: stroke.color, width: stroke.width, pts: pts }, canvas);
+        }
+        var drawing = null;
+        function setupCanvas() {
+          var canvas = getCanvas();
+          if (!canvas) return;
+          redrawCanvas();
+          if (!canvas.classList.contains("drawable")) return;
+          function posOf(ev) {
+            var rect = canvas.getBoundingClientRect();
+            return [
+              Math.max(0, Math.min(1000, Math.round((ev.clientX - rect.left) / rect.width * 1000))),
+              Math.max(0, Math.min(1000, Math.round((ev.clientY - rect.top) / rect.height * 1000)))
+            ];
+          }
+          function flush() {
+            if (!drawing || drawing.pending.length === 0) return;
+            var pts = drawing.pending;
+            drawing.pending = [pts[pts.length - 1]];
+            var chunk = {
+              strokeId: drawing.id, seq: drawing.seq++, color: drawing.color,
+              width: drawing.width, pts: pts
+            };
+            if (role === "host") applyStrokeChunk(chunk);
+            else sendToHost(Object.assign({ type: "stroke" }, chunk));
+          }
+          canvas.addEventListener("pointerdown", function (ev) {
+            ev.preventDefault();
+            try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+            drawing = {
+              id: "s-" + Date.now() + "-" + Math.floor(Math.random() * 100000),
+              seq: 0, color: drawTool.color, width: drawTool.width,
+              pending: [posOf(ev)], lastFlush: Date.now()
+            };
+            flush();
+          });
+          canvas.addEventListener("pointermove", function (ev) {
+            if (!drawing) return;
+            ev.preventDefault();
+            var pt = posOf(ev);
+            var last = drawing.pending[drawing.pending.length - 1];
+            if (Math.abs(pt[0] - last[0]) + Math.abs(pt[1] - last[1]) < 4) return;
+            drawing.pending.push(pt);
+            // 自分の画面にはすぐ描く
+            var stroke = guestStrokes[drawing.id] || { color: drawing.color, width: drawing.width };
+            drawSegment(stroke, [last, pt]);
+            if (drawing.pending.length >= 8 || Date.now() - drawing.lastFlush > 60) {
+              drawing.lastFlush = Date.now();
+              flush();
+            }
+          });
+          function endDraw(ev) {
+            if (!drawing) return;
+            if (ev) ev.preventDefault();
+            flush();
+            drawing = null;
+          }
+          canvas.addEventListener("pointerup", endDraw);
+          canvas.addEventListener("pointercancel", endDraw);
+        }
+
+        // ---- 画面遷移 ----
+        function showRoom() {
+          els.lobbyView.hidden = true;
+          els.roomView.hidden = false;
+          els.inviteCard.hidden = role !== "host";
+          els.setupCard.hidden = role !== "host";
+          els.guestCard.hidden = role !== "guest";
+          if (role === "guest") {
+            els.guestProfile.textContent = guestName + " さんとして参加しています";
+            els.guestRoomCode.textContent = roomCode.toUpperCase();
+          }
+          renderAll();
+        }
+        function showLobby(errorMsg) {
+          role = "lobby";
+          roomCode = ""; roomSecret = "";
+          view = null; notice = ""; stageKey = "";
+          els.lobbyView.hidden = false;
+          els.roomView.hidden = true;
+          els.createRoomBtn.disabled = false;
+          els.joinBtn.disabled = false;
+          if (errorMsg) {
+            els.lobbyError.textContent = errorMsg;
+            els.lobbyError.hidden = false;
+          } else {
+            els.lobbyError.hidden = true;
+          }
+          try {
+            if (location.search.indexOf("r=") >= 0 || location.search.indexOf("room=") >= 0) {
+              history.replaceState(null, "", location.pathname);
+            }
+          } catch (e) { /* 埋め込み画面ではURLを触れないことがある */ }
+          renderConnPanel();
+        }
+        function leaveRoom() {
+          joinSession++;
+          if (role === "host") {
+            mqttHostClients.forEach(function (c) {
+              if (c.connected) {
+                c.publish(topicToGuests(), { kind: "bye" }, false);
+                c.publish(codeTopicToGuests(), { kind: "bye" }, false);
+              }
+            });
+            G.order.forEach(function (id) {
+              var p = G.players[id];
+              if (p && p.conn && p.conn.open) {
+                try { p.conn.send({ type: "bye" }); } catch (e) {}
+              }
+            });
+          } else if (role === "guest" && !notice) {
+            sendToHost({ type: "leave" });
+          }
+          diag("部屋を出ました");
+          teardownNet();
+          G = freshGame();
+          showLobby();
+        }
+
+        // ---- 操作 ----
+        function parseJoinInput(raw) {
+          raw = (raw || "").trim();
+          var m = raw.match(/[?&#]r=([a-z0-9]+)(?:\.([a-z0-9]+))?/i);
+          if (m) return { code: m[1].toLowerCase(), secret: m[2] || "" };
+          m = raw.match(/room=([a-z0-9]+)/i);
+          if (m) {
+            var k = raw.match(/[?&#]k=([a-z0-9]+)/i);
+            return { code: m[1].toLowerCase(), secret: k ? k[1] : "" };
+          }
+          m = raw.match(/^([a-z0-9]+)\.([a-z0-9]+)$/i);
+          if (m) return { code: m[1].toLowerCase(), secret: m[2] };
+          return { code: raw.toLowerCase().replace(/[^a-z0-9]/g, ""), secret: "" };
+        }
+        var selectedMode = "quiz";
+        function setMode(mode) {
+          selectedMode = mode;
+          els.modeQuizTab.classList.toggle("selected", mode === "quiz");
+          els.modeDrawTab.classList.toggle("selected", mode === "draw");
+          els.quizSettings.hidden = mode !== "quiz";
+          els.drawSettings.hidden = mode !== "draw";
+        }
+        function updateCustomQuizInfo() {
+          var parsed = parseCustomQuiz(els.customQuizInput.value);
+          els.customQuizInfo.textContent = "読み取れる問題: " + parsed.questions.length + "問" +
+            (parsed.bad ? "（形式が合わない行: " + parsed.bad + "行）" : "");
+        }
+        function copyText(text, doneMsg) {
+          function done() { toast(doneMsg); }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); }
+            catch (e) { toast("コピーできませんでした。手動でコピーしてください"); }
+            ta.remove();
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else fallback();
+        }
+
+        els.createRoomBtn.addEventListener("click", function () { createRoom(0); });
+        els.joinBtn.addEventListener("click", function () {
+          var parsed = parseJoinInput(els.roomCodeInput.value);
+          if (!parsed.code) {
+            els.lobbyError.textContent = "参加コードを入力してください。";
+            els.lobbyError.hidden = false;
+            return;
+          }
+          joinRoom(parsed.code, parsed.secret);
+        });
+        els.roomCodeInput.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") els.joinBtn.click();
+        });
+        els.guestNameInput.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") els.joinBtn.click();
+        });
+        els.leaveBtn.addEventListener("click", leaveRoom);
+        els.modeQuizTab.addEventListener("click", function () { setMode("quiz"); });
+        els.modeDrawTab.addEventListener("click", function () { setMode("draw"); });
+        els.startGameBtn.addEventListener("click", function () {
+          if (role !== "host") return;
+          syncHostPlayer();
+          var answerers = G.order.filter(function (id) { return G.players[id].connected; }).length;
+          if (selectedMode === "quiz" && answerers === 0) {
+            toast("回答する人がいません。CPUを追加するか参加者を待ってください");
+            return;
+          }
+          if (startGame(selectedMode)) beep(660, 0.15);
+        });
+        els.addCpuBtn.addEventListener("click", function () { if (role === "host") addCpu(); });
+        els.removeCpuBtn.addEventListener("click", function () { if (role === "host") removeCpu(); });
+        els.resetScoreBtn.addEventListener("click", function () {
+          if (role !== "host") return;
+          G.order.forEach(function (id) { G.players[id].score = 0; G.players[id].delta = 0; });
+          toast("スコアをリセットしました");
+          broadcast();
+        });
+        els.hostPlayToggle.addEventListener("change", function () {
+          if (role !== "host") return;
+          syncHostPlayer();
+          broadcast();
+        });
+        els.lockToggle.addEventListener("change", function () {
+          if (role !== "host") return;
+          G.locked = els.lockToggle.checked;
+          note(G.locked ? "warn" : "info", G.locked ? "参加受付をロックしました" : "参加受付を再開しました");
+          broadcast();
+        });
+        els.baseUrlInput.addEventListener("input", updateInvite);
+        els.copyInviteBtn.addEventListener("click", function () {
+          if (els.inviteLink.value) copyText(els.inviteLink.value, "参加リンクをコピーしました");
+        });
+        els.copyDiagBtn.addEventListener("click", function () {
+          var text = "接続のようす\n" +
+            friendlyLines.map(function (line) { return "[" + line.time + "] " + line.text; }).join("\n") +
+            "\n\n詳しい診断情報\n" + diagLines.join("\n");
+          copyText(text, "接続ログをコピーしました");
+        });
+        var customSaveTimer = null;
+        els.customQuizInput.addEventListener("input", function () {
+          updateCustomQuizInfo();
+          clearTimeout(customSaveTimer);
+          customSaveTimer = setTimeout(function () {
+            store("party-custom-quiz", els.customQuizInput.value);
+          }, 400);
+        });
+
+        els.stageBody.addEventListener("click", function (ev) {
+          var btn = ev.target.closest ? ev.target.closest("[data-action]") : null;
+          if (!btn || btn.disabled) return;
+          var action = btn.getAttribute("data-action");
+          if (action === "answer") {
+            var choice = parseInt(btn.getAttribute("data-choice"), 10);
+            if (!canAnswer()) return;
+            myChoice = choice;
+            myChoiceRound = view.round;
+            beep(520, 0.08);
+            if (role === "host") recordAnswer("host-player", choice);
+            else sendToHost({ type: view.mode === "draw" ? "guess" : "answer", choice: choice });
+            stageKey = "";
+            renderAll();
+          } else if (action === "topic") {
+            var index = parseInt(btn.getAttribute("data-index"), 10);
+            window.__myTopic = topicChoices ? topicChoices[index] : "";
+            if (role === "host") chooseTopic(index);
+            else sendToHost({ type: "chooseTopic", index: index });
+          } else if (action === "color") {
+            drawTool.color = btn.getAttribute("data-color");
+            stageKey = "";
+            renderAll();
+          } else if (action === "width") {
+            drawTool.width = parseInt(btn.getAttribute("data-width"), 10);
+            stageKey = "";
+            renderAll();
+          } else if (action === "rejoin") {
+            var code = roomCode, secret = roomSecret;
+            notice = "";
+            joinRoom(code, secret);
+          } else if (action === "undo") {
+            if (role === "host") undoStroke();
+            else sendToHost({ type: "undo" });
+          } else if (action === "clear") {
+            if (role === "host") clearStrokes();
+            else sendToHost({ type: "clear" });
+          }
+        });
+        els.hostControls.addEventListener("click", function (ev) {
+          var btn = ev.target.closest ? ev.target.closest("[data-host]") : null;
+          if (!btn || role !== "host") return;
+          var action = btn.getAttribute("data-host");
+          if (action === "close") {
+            if (G.phase === "choose") chooseTopic(0);
+            else revealRound();
+          } else if (action === "next") {
+            nextRound();
+          } else if (action === "finish") {
+            finishGame();
+          } else if (action === "again") {
+            startGame(G.mode || selectedMode);
+          } else if (action === "lobby") {
+            backToLobby();
+          }
+        });
+        els.playerList.addEventListener("click", function (ev) {
+          var btn = ev.target.closest ? ev.target.closest("[data-kick]") : null;
+          if (!btn || role !== "host") return;
+          kickPlayer(btn.getAttribute("data-kick"));
+        });
+
+        // ---- 起動 ----
+        function buildAvatarPicker() {
+          els.avatarPicker.innerHTML = AVATARS.map(function (a, i) {
+            return '<button type="button" class="avatar-pick' + (i === guestAvatar ? " selected" : "") +
+              '" data-avatar="' + i + '" style="background:' + a.color + '" aria-label="アバター ' + a.shape + '">' + a.shape + "</button>";
+          }).join("");
+        }
+        els.avatarPicker.addEventListener("click", function (ev) {
+          var btn = ev.target.closest ? ev.target.closest("[data-avatar]") : null;
+          if (!btn) return;
+          guestAvatar = parseInt(btn.getAttribute("data-avatar"), 10);
+          buildAvatarPicker();
+        });
+        var savedGuestName = store("party-guest-name");
+        if (savedGuestName) els.guestNameInput.value = savedGuestName;
+        var savedHostName = store("party-host-name");
+        if (savedHostName) els.hostNameInput.value = savedHostName;
+        var savedAvatar = parseInt(store("party-guest-avatar"), 10);
+        if (!isNaN(savedAvatar) && AVATARS[savedAvatar]) guestAvatar = savedAvatar;
+        var savedCustom = store("party-custom-quiz");
+        if (savedCustom) els.customQuizInput.value = savedCustom;
+        buildAvatarPicker();
+        updateCustomQuizInfo();
+        setMode("quiz");
+        renderConnPanel();
+
+        var params = new URLSearchParams(location.search);
+        var roomParam = params.get("room");
+        var secretParam = params.get("k") || "";
+        var rParam = params.get("r");
+        if (rParam) {
+          var dot = rParam.indexOf(".");
+          if (dot >= 0) { roomParam = rParam.slice(0, dot); secretParam = rParam.slice(dot + 1); }
+          else roomParam = rParam;
+        }
+        if (roomParam) {
+          els.roomCodeInput.value = roomParam;
+          els.codeField.hidden = true;
+          els.joinLead.textContent = "招待リンクから開きました。名前を入れて「参加する」を押してください（コード入力は不要です）。";
+          if (savedGuestName) {
+            joinRoom(roomParam, secretParam);
+          } else {
+            showLobby();
+            els.guestNameInput.focus();
+            // コード不要で参加できるよう、参加ボタンはリンクの秘密を使う
+            els.joinBtn.onclick = function () { joinRoom(roomParam, secretParam); };
+          }
+        } else {
+          showLobby();
+        }
+
+        // 検証用フック（純粋関数のみ）
+        window.__partyTest = {
+          parseCustomQuiz: parseCustomQuiz,
+          scoreFor: scoreFor,
+          builtinCount: BUILTIN_QUIZ.length,
+          topicCount: DRAW_TOPICS.length,
+          parseJoinInput: parseJoinInput
+        };
+      })();
+    </script>
+  <script id="portal-menu-script">
+(function(){
+  var menuEl = document.getElementById("portalMenu");
+  if(menuEl){
+    var dimTimer = null;
+    function armDim(){
+      menuEl.classList.remove("portal-dim");
+      clearTimeout(dimTimer);
+      dimTimer = setTimeout(function(){ if(!menuEl.open) menuEl.classList.add("portal-dim"); }, 2500);
+    }
+    ["pointerdown", "touchstart", "keydown"].forEach(function(ev){
+      document.addEventListener(ev, armDim, {passive: true});
+    });
+    menuEl.addEventListener("toggle", armDim);
+    armDim();
+  }
+  "use strict";
+  var menu = document.getElementById("portalMenu");
+  var bigBtn = document.getElementById("portalBigBtn");
+  var fsBtn = document.getElementById("portalFsBtn");
+  var note = document.getElementById("portalMenuNote");
+  if(!menu) return;
+  function setBig(on){
+    document.documentElement.classList.toggle("portal-big", on);
+    if(bigBtn){
+      bigBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      bigBtn.firstChild.textContent = on ? "画面サイズを戻す " : "ゲーム画面を大きく ";
+    }
+  }
+  if(bigBtn) bigBtn.addEventListener("click", function(){
+    setBig(!document.documentElement.classList.contains("portal-big"));
+    menu.removeAttribute("open");
+  });
+  var fsViaMenu = false;
+  if(fsBtn) fsBtn.addEventListener("click", function(){
+    menu.removeAttribute("open");
+    if(document.fullscreenElement){
+      if(document.exitFullscreen) document.exitFullscreen();
+      return;
+    }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(!req){
+      if(note) note.textContent = "この端末・ブラウザでは全画面表示が使えません。「ゲーム画面を大きく」を使ってね。";
+      menu.setAttribute("open", "");
+      return;
+    }
+    fsViaMenu = true;
+    setBig(true);
+    try{
+      var p = req.call(el);
+      if(p && p.catch) p.catch(function(){ fsViaMenu = false; });
+    }catch(e){ fsViaMenu = false; }
+  });
+  document.addEventListener("fullscreenchange", function(){
+    if(!document.fullscreenElement && fsViaMenu){ fsViaMenu = false; setBig(false); }
+  });
+  document.addEventListener("click", function(e){
+    if(menu.hasAttribute("open") && !menu.contains(e.target)) menu.removeAttribute("open");
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape") menu.removeAttribute("open");
+  });
+  // QRコード・参加コードはゲーム開始で自動的にたたむ（手動開閉も可）
+  var foldBodies = [];
+  function makeFold(body, label){
+    if(!body || body.dataset.portalFold) return;
+    body.dataset.portalFold = "1";
+    body.classList.add("portal-fold-body");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "portal-fold-toggle";
+    btn.setAttribute("aria-expanded", "true");
+    btn.textContent = label + "をたたむ";
+    btn.addEventListener("click", function(){
+      var folded = body.classList.toggle("portal-folded");
+      btn.setAttribute("aria-expanded", folded ? "false" : "true");
+      btn.textContent = label + (folded ? "を表示" : "をたたむ");
+    });
+    body.parentNode.insertBefore(btn, body);
+    foldBodies.push({body: body, btn: btn, label: label});
+  }
+  function wrapChildren(el, label){
+    if(!el) return;
+    var body = document.createElement("div");
+    while(el.firstChild) body.appendChild(el.firstChild);
+    el.appendChild(body);
+    makeFold(body, label);
+  }
+  wrapChildren(document.getElementById("inviteCard"), "QRコード・参加コード");
+  (function(){
+    var box = document.getElementById("inviteBox");
+    if(!box) return;
+    var label = document.getElementById("roomCodeLabel");
+    var code = document.getElementById("roomCodeText");
+    if(label && code && box.parentNode === label.parentNode){
+      var body = document.createElement("div");
+      box.parentNode.insertBefore(body, label);
+      body.appendChild(label); body.appendChild(code); body.appendChild(box);
+      makeFold(body, "部屋コード・参加リンク");
+    }else{
+      wrapChildren(box, "参加リンク");
+    }
+  })();
+  (function(){
+    var qr = document.getElementById("qrBox");
+    if(!qr || document.getElementById("inviteCard") || document.getElementById("qrOverlay")) return; // partyはカードごと、お絵描きは専用オーバーレイ
+    var body = document.createElement("div");
+    var parent = qr.parentNode;
+    var label = qr.previousElementSibling;
+    parent.insertBefore(body, label && label.classList.contains("small") ? label : qr);
+    if(label && label.classList.contains("small")) body.appendChild(label);
+    body.appendChild(qr);
+    var code = document.getElementById("roomCodeText");
+    if(code) body.appendChild(code);
+    var copy = document.getElementById("copyBtn");
+    if(copy && copy.parentNode) body.appendChild(copy.parentNode);
+    makeFold(body, "QRコード・部屋コード");
+  })();
+  function foldAll(){
+    foldBodies.forEach(function(f){
+      f.body.classList.add("portal-folded");
+      f.btn.setAttribute("aria-expanded", "false");
+      f.btn.textContent = f.label + "を表示";
+    });
+  }
+  ["startGameBtn", "startBtn"].forEach(function(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){ setTimeout(foldAll, 400); });
+  });
+  // ゲーム開始で自動的に大画面、ロビーに戻ると自動的に通常サイズ
+  function autoBig(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){
+      if(window.innerWidth <= 640 && location.pathname.indexOf("paint") >= 0) return;
+      setTimeout(function(){ setBig(true); }, 450);
+    });
+  }
+  function autoSmall(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){ setTimeout(function(){ setBig(false); }, 450); });
+  }
+  ["startGameBtn", "startBtn", "soloBtn", "start", "localBtn"].forEach(autoBig);
+  ["leaveBtn", "rematchBtn"].forEach(autoSmall);
+  var lobby = document.getElementById("lobbyView");
+  if(lobby && window.MutationObserver){
+    new MutationObserver(function(){
+      var visible = !lobby.classList.contains("hidden") && !lobby.hasAttribute("hidden");
+      if(visible) setBig(false);
+    }).observe(lobby, {attributes: true, attributeFilter: ["class", "hidden"]});
+  }
+  var overlayTitle = document.getElementById("overlayTitle");
+  if(overlayTitle && window.MutationObserver){
+    new MutationObserver(function(){
+      var t = overlayTitle.textContent || "";
+      if(t.indexOf("終了") >= 0 || t.indexOf("結果") >= 0 || t.indexOf("優勝") >= 0 || t.indexOf("待っています") >= 0){
+        setTimeout(function(){ setBig(false); }, 1500);
+      }
+    }).observe(overlayTitle, {childList: true, characterData: true, subtree: true});
+  }
+  var resultBanner = document.querySelector(".result-banner");
+  if(resultBanner && window.MutationObserver){
+    new MutationObserver(function(){
+      if(resultBanner.textContent.trim()) setTimeout(function(){ setBig(false); }, 1500);
+    }).observe(resultBanner, {childList: true, characterData: true, subtree: true});
+  }
+  var statusText = document.getElementById("statusText");
+  if(statusText && window.MutationObserver){
+    var bigDone = false;
+    new MutationObserver(function(){
+      var t = statusText.textContent || "";
+      if(t.indexOf("勝ち") >= 0 || t.indexOf("引き分け") >= 0 || t.indexOf("対局終了") >= 0){
+        bigDone = false;
+        setTimeout(function(){ setBig(false); }, 1200);
+      } else if(!bigDone && (t.indexOf("番です") >= 0)){
+        bigDone = true;
+        setBig(true);
+        foldAll();
+      }
+    }).observe(statusText, {childList: true, characterData: true, subtree: true});
+  }
+
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="みんなの遊び場 — 一度つないだら、みんなでゲームを選んで遊べる複数人用ゲーム集">
+<title>みんなの遊び場</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#0c1f1a; --bg2:#123129; --ink:#f7f2e3; --muted:rgba(247,242,227,.88);
+    --card:#fffdf4; --card-ink:#21332b; --card-muted:rgba(33,51,43,.72);
+    --accent:#ffb02e; --accent2:#ff6b4a; --green:#2fbf8f; --line:rgba(247,242,227,.16);
+    --radius:22px; --shadow:0 24px 60px rgba(0,0,0,.38);
+    --font:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);line-height:1.6;min-height:100dvh;
+    background:
+      radial-gradient(900px 520px at 85% -10%,rgba(255,176,46,.22),transparent 60%),
+      radial-gradient(800px 560px at -10% 20%,rgba(47,191,143,.20),transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 55%)}
+  .wrap{width:min(1160px,100% - 32px);margin:0 auto;padding-bottom:48px}
+  nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    background:rgba(12,31,26,.72);border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:12px;padding:12px 0;width:min(1160px,100% - 32px);margin:0 auto}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.04em}
+  .logo-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(255,107,74,.4)}
+  .nav-status{margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap}
+  .nav-status.on{color:#0c1f1a;background:var(--green);border-color:transparent}
+  h1{font-size:clamp(34px,6vw,56px);margin:28px 0 4px;line-height:1.15}
+  h1 .grad{background:linear-gradient(92deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);margin:0 0 24px;font-size:15px}
+  .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+  .card{background:var(--card);color:var(--card-ink);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:22px}
+  .card h2{margin:0 0 12px;font-size:19px}
+  .card .note{color:var(--card-muted);font-size:13px;margin:8px 0 0}
+  label.field{display:block;font-size:13px;font-weight:800;margin:14px 0 6px}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:11px 14px;border-radius:12px;
+    border:2px solid rgba(33,51,43,.18);background:#fff;color:var(--card-ink)}
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  #codeInput{text-transform:uppercase;letter-spacing:.25em;text-align:center;font-weight:900}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:900;
+    border:0;border-radius:999px;padding:12px 20px;cursor:pointer;text-decoration:none;
+    background:#f0ead8;color:var(--card-ink);transition:transform .15s,filter .15s}
+  .btn:hover{filter:brightness(1.04)} .btn:active{transform:scale(.98)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+    box-shadow:0 10px 24px rgba(255,107,74,.35)}
+  .btn.block{width:100%;margin-top:14px}
+  .btn.small{padding:8px 14px;font-size:13px}
+  .btn:disabled{opacity:.45;cursor:default;transform:none}
+  .or{display:flex;align-items:center;gap:12px;color:var(--card-muted);font-size:12px;font-weight:800;margin:18px 0 2px}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:rgba(33,51,43,.15)}
+  .room-code{font-size:40px;font-weight:900;letter-spacing:.3em;text-align:center;margin:6px 0 2px}
+  .room-code-label{text-align:center;color:var(--card-muted);font-size:12px;font-weight:800;margin:0}
+  #qrBox{display:grid;place-items:center;margin:14px auto 4px;min-height:8px}
+  #qrBox img,#qrBox canvas{border-radius:12px}
+  .link-row{display:flex;gap:8px;margin-top:12px}
+  .link-row input{flex:1;min-width:0;font-size:13px}
+  .members{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+  .members li{display:flex;align-items:center;gap:10px;background:#f6f1de;border-radius:14px;padding:8px 12px;font-weight:800}
+  .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;
+    font-size:14px;font-weight:900;flex:none}
+  .badge{margin-left:auto;font-size:11px;font-weight:900;background:var(--accent);color:#5a3a00;
+    border-radius:999px;padding:2px 10px}
+  .badge.vote{background:#e3f4ec;color:#14634a}
+  .games-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .games-head h2{margin:0;font-size:22px}
+  .games-head p{margin:0;color:var(--muted);font-size:14px}
+  .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+  .game{background:var(--card);color:var(--card-ink);border-radius:var(--radius);padding:20px;
+    box-shadow:var(--shadow);border:3px solid transparent;cursor:pointer;text-align:left;font:inherit;
+    display:flex;flex-direction:column;gap:6px;transition:transform .15s,border-color .15s;width:100%}
+  .game:hover{transform:translateY(-3px)}
+  .game.mine{border-color:var(--accent)}
+  .game .icon{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:#fff;margin-bottom:6px}
+  .game h3{margin:0;font-size:19px}
+  .game .meta{color:var(--card-muted);font-size:13px;font-weight:700}
+  .voters{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;margin-top:6px}
+  .voter{font-size:12px;font-weight:900;background:#e3f4ec;color:#14634a;border-radius:999px;padding:3px 10px}
+  .game .start{margin-top:auto}
+  .startbar{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .startbar .btn{font-size:17px;padding:14px 30px}
+  .startbar .hint{color:var(--muted);font-size:14px}
+  .error{color:#c0392b;font-weight:800;font-size:14px;margin:12px 0 0}
+  /* ゲーム画面 */
+  #gameView{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:30}
+  #gameView[hidden]{display:none}
+  .game-bar{display:flex;align-items:center;gap:12px;padding:8px 14px;flex:none;
+    background:rgba(12,31,26,.92);border-bottom:1px solid var(--line)}
+  .game-bar .title{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .game-bar .sub{color:var(--muted);font-size:13px;white-space:nowrap}
+  .game-bar .spacer{flex:1}
+  .game-bar .btn{padding:9px 18px;font-size:14px}
+  #gameFrame{flex:1;width:100%;border:0;min-height:0}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:50;
+    background:#21332b;color:#f7f2e3;font-weight:800;border-radius:999px;padding:12px 22px;
+    box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #lobbyRequest{margin-top:14px;background:#fff3d6;border:2px solid var(--accent);border-radius:16px;
+    padding:12px 16px;color:var(--card-ink);font-weight:800}
+  @media(max-width:860px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .games{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .game{padding:14px} .game h3{font-size:16px} .game .icon{width:42px;height:42px}
+    h1{margin-top:20px}
+  }
+  @media(max-width:420px){.games{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-in">
+    <span class="logo">
+      <span class="logo-mark" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="16" cy="11" r=".7" fill="#fff" stroke="none"/><circle cx="18.6" cy="13.6" r=".7" fill="#fff" stroke="none"/></svg></span>
+      みんなの遊び場
+    </span>
+    <span class="nav-status" id="navStatus">未接続</span>
+  </div>
+</nav>
+
+<div class="wrap" id="lobbyView">
+  <h1>一度つないだら、<span class="grad">みんなで選んで</span>遊ぼう</h1>
+  <p class="lead">部屋を作って招待リンクを送るだけ。ゲームを変えるたびに接続し直す必要はありません。遊びたいゲームをタップして希望を出し合い、ホストがスタートします。</p>
+
+  <div class="layout">
+    <div>
+      <!-- 入口 -->
+      <section class="card" id="entryCard">
+        <h2>部屋に入る</h2>
+        <label class="field" for="nameInput">名前</label>
+        <input type="text" id="nameInput" placeholder="例：たろう" maxlength="12" autocomplete="off">
+        <button class="btn primary block" id="createBtn" type="button">部屋を作る（ホスト）</button>
+        <div class="or">または</div>
+        <label class="field" for="codeInput">部屋コードで参加</label>
+        <input type="text" id="codeInput" placeholder="ABC234" maxlength="6" autocomplete="off" autocapitalize="characters">
+        <button class="btn block" id="joinBtn" type="button">参加する</button>
+        <p class="error" id="entryError" hidden></p>
+        <p class="note">アカウント登録は不要です。ホストのタブを開いたままにしてください（閉じると部屋が消えます）。</p>
+      </section>
+
+      <!-- 部屋 -->
+      <section class="card" id="roomCard" hidden>
+        <h2 id="roomTitle">部屋</h2>
+        <p class="room-code-label">部屋コード</p>
+        <p class="room-code" id="roomCodeText">------</p>
+        <div id="qrBox" aria-label="招待用QRコード"></div>
+        <div class="link-row">
+          <input type="text" id="inviteLink" readonly aria-label="招待リンク">
+          <button class="btn small primary" id="copyBtn" type="button">コピー</button>
+        </div>
+        <p class="note" id="roomNote"></p>
+        <ul class="members" id="memberList"></ul>
+        <div id="lobbyRequest" hidden></div>
+        <button class="btn block" id="leaveBtn" type="button">部屋を出る</button>
+      </section>
+    </div>
+
+    <!-- ゲーム選択 -->
+    <section>
+      <div class="games-head">
+        <h2>ゲームを選ぶ</h2>
+        <p id="gamesHint">まず部屋に入ってください</p>
+      </div>
+      <div class="games" id="gameGrid"></div>
+      <div class="startbar" id="startBar" hidden>
+        <button class="btn primary" id="startBtn" type="button">スタート</button>
+        <span class="hint" id="startHint"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ゲーム画面（接続はロビーのまま、iframeの中で遊ぶ） -->
+<div id="gameView" hidden>
+  <div class="game-bar">
+    <span class="title" id="gameTitle"></span>
+    <span class="sub" id="gameSub"></span>
+    <span class="spacer"></span>
+    <button class="btn primary" id="backBtn" type="button">ロビーに戻る</button>
+  </div>
+  <iframe id="gameFrame" title="ゲーム画面" allow="accelerometer; gyroscope; fullscreen"></iframe>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var GAMES = [
+    { key: "gomoku",   file: "gomoku.html",   name: "五目並べ",             meta: "2人対戦・3人目からは観戦", guestParam: "room",
+      color: "linear-gradient(135deg,#3b4a6b,#141c2e)",
+      icon: '<circle cx="8" cy="8" r="3.2" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="3.2"/>' },
+    { key: "party",    file: "party.html",    name: "パーティーゲーム",     meta: "早押しクイズ／お絵描き当て", guestParam: "room",
+      color: "linear-gradient(135deg,#ff6b4a,#ffb02e)",
+      icon: '<path d="M12 3l2.5 5.6L20 9.4l-4 3.9 1 5.7-5-2.8-5 2.8 1-5.7-4-3.9 5.5-.8z"/>' },
+    { key: "draw",     file: "draw.html",     name: "オンラインお絵描き",   meta: "みんなで同じキャンバス", guestParam: "r",
+      color: "linear-gradient(135deg,#2fbf8f,#1b7f8e)",
+      icon: '<path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/><path d="M14.5 6.5l3 3"/>' },
+    { key: "tilt",     file: "tilt.html",     name: "かたむけレース",       meta: "スマホを傾けて星集め", guestParam: "r",
+      color: "linear-gradient(135deg,#7b5cff,#3aa0ff)",
+      icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/>' },
+    { key: "training", file: "training.html", name: "育成バトル",           meta: "30秒育成＋三種競技・4人", guestParam: "r",
+      color: "linear-gradient(135deg,#e05299,#ff8a5c)",
+      icon: '<path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/>' },
+    { key: "paint",    file: "paint.html",    name: "ぬりぬり陣取り",       meta: "4人対戦・陣地のぬり合い", guestParam: "r",
+      color: "linear-gradient(135deg,#ffb02e,#2fbf8f)",
+      icon: '<rect x="4" y="4" width="7" height="7" rx="1.5" fill="currentColor" stroke="none"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor" stroke="none"/>' }
+  ];
+  var PEER_PREFIX = "asobiba-multi-v1-";
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  var AVATAR_COLORS = ["#ff6b4a", "#2fbf8f", "#3aa0ff", "#e05299", "#ffb02e", "#7b5cff", "#1b7f8e", "#8a5a2b"];
+
+  function $(id) { return document.getElementById(id); }
+  function randStr(n) {
+    var s = "";
+    for (var i = 0; i < n; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return s;
+  }
+  function cleanName(raw, fallback) {
+    var n = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 12);
+    return n || fallback;
+  }
+  function hashStr(str) {
+    function cyrb53(seed) {
+      var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+      for (var i = 0; i < str.length; i++) {
+        var ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+    }
+    return cyrb53(1) + cyrb53(2);
+  }
+  var toastTimer = null;
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+
+  /* ---------- 状態 ---------- */
+  var role = null;            // "host" | "guest"
+  var myId = null;            // "host" またはゲストID
+  var myName = "";
+  var roomCode = "";
+  var peer = null;
+  var hostConn = null;        // ゲスト: ホストへのPeerJS接続
+  var conns = {};             // ホスト: guestId -> PeerJS接続
+  var mqttClients = [];
+  var members = [];           // [{id,name,vote,lastSeen}] ホストが正
+  var currentGame = null;     // {key, session}
+  var loadedSession = null;   // iframeに読み込み済みのセッション
+  var seenMids = {};
+  var seenOrder = [];
+  var msgSeq = 0;
+  var timers = [];
+  var lastHostMsgAt = 0;
+  var bridgeReady = false;
+  var bridgeQueue = [];
+
+  function gameByKey(key) {
+    for (var i = 0; i < GAMES.length; i++) if (GAMES[i].key === key) return GAMES[i];
+    return null;
+  }
+  function memberById(id) {
+    for (var i = 0; i < members.length; i++) if (members[i].id === id) return members[i];
+    return null;
+  }
+
+  /* ---------- MQTT中継（PeerJSがつながらない環境向けの予備経路） ---------- */
+  var MQTT_BROKERS = [
+    { name: "shiftr.io:443", url: "wss://public.cloud.shiftr.io:443/", user: "public", pass: "public" },
+    { name: "EMQX:8084", url: "wss://broker.emqx.io:8084/mqtt" },
+    { name: "HiveMQ:8884", url: "wss://broker.hivemq.com:8884/mqtt" },
+    { name: "Mosquitto:8081", url: "wss://test.mosquitto.org:8081/mqtt" }
+  ];
+  function topicBase() { return "asobiba-multi-v1/" + hashStr(roomCode); }
+  function topicToHost() { return topicBase() + "/to-host"; }
+  function topicToGuests() { return topicBase() + "/to-guests"; }
+
+  function mqttConnect(broker, clientId, onMessage, onReady) {
+    var client = { connected: false, closed: false, subs: [], queue: [] };
+    var ws = null, buffer = new Uint8Array(0), packetId = 1;
+    var pingTimer = null, reconnectTimer = null, delay = 1000;
+    var enc = new TextEncoder(), dec = new TextDecoder();
+    function encodeStr(str) {
+      var b = enc.encode(str);
+      var out = new Uint8Array(2 + b.length);
+      out[0] = (b.length >> 8) & 255; out[1] = b.length & 255;
+      out.set(b, 2);
+      return out;
+    }
+    function concat(parts) {
+      var n = 0, o = 0;
+      parts.forEach(function (p) { n += p.length; });
+      var out = new Uint8Array(n);
+      parts.forEach(function (p) { out.set(p, o); o += p.length; });
+      return out;
+    }
+    function packet(typeByte, body) {
+      var len = body.length, hdr = [typeByte], d;
+      do {
+        d = len % 128; len = Math.floor(len / 128);
+        if (len > 0) d |= 128;
+        hdr.push(d);
+      } while (len > 0);
+      return concat([new Uint8Array(hdr), body]);
+    }
+    function sendRaw(bytes) {
+      if (ws && ws.readyState === 1) { try { ws.send(bytes); return true; } catch (e) {} }
+      return false;
+    }
+    function sendSubscribe(topic) {
+      packetId = (packetId + 1) % 65535;
+      var body = concat([
+        new Uint8Array([(packetId >> 8) & 255, packetId & 255]),
+        encodeStr(topic), new Uint8Array([0])
+      ]);
+      sendRaw(packet(0x82, body));
+    }
+    function handlePacket(pkt) {
+      var type = pkt[0] >> 4;
+      var i = 1, remLen = 0, mult = 1, b;
+      do { b = pkt[i++]; remLen += (b & 127) * mult; mult *= 128; } while (b & 128);
+      if (type === 2) {
+        if (pkt[i + 1] === 0) {
+          client.connected = true;
+          delay = 1000;
+          client.subs.forEach(sendSubscribe);
+          var queued = client.queue; client.queue = [];
+          queued.forEach(sendRaw);
+          clearInterval(pingTimer);
+          pingTimer = setInterval(function () { sendRaw(packet(0xc0, new Uint8Array(0))); }, 25000);
+          if (onReady) onReady(client);
+        } else if (ws) { try { ws.close(); } catch (e) {} }
+      } else if (type === 3) {
+        var qos = (pkt[0] >> 1) & 3;
+        var topicLen = (pkt[i] << 8) | pkt[i + 1];
+        var topic = dec.decode(pkt.slice(i + 2, i + 2 + topicLen));
+        var off = i + 2 + topicLen + (qos > 0 ? 2 : 0);
+        try { onMessage(topic, JSON.parse(dec.decode(pkt.slice(off)))); } catch (e) {}
+      }
+    }
+    function connect() {
+      if (client.closed) return;
+      try { ws = new WebSocket(broker.url, "mqtt"); }
+      catch (e) { scheduleReconnect(); return; }
+      ws.binaryType = "arraybuffer";
+      buffer = new Uint8Array(0);
+      ws.onopen = function () {
+        var flags = 0x02;
+        var parts = [encodeStr("MQTT"), null, encodeStr(clientId)];
+        if (broker.user) { flags |= 0x80; parts.push(encodeStr(broker.user)); }
+        if (broker.pass) { flags |= 0x40; parts.push(encodeStr(broker.pass)); }
+        parts[1] = new Uint8Array([4, flags, 0, 60]);
+        sendRaw(packet(0x10, concat(parts)));
+      };
+      ws.onmessage = function (ev) {
+        var chunk = new Uint8Array(ev.data);
+        buffer = concat([buffer, chunk]);
+        for (;;) {
+          if (buffer.length < 2) return;
+          var i = 1, remLen = 0, mult = 1, b, ok = true;
+          do {
+            if (i >= buffer.length) { ok = false; break; }
+            b = buffer[i++]; remLen += (b & 127) * mult; mult *= 128;
+          } while (b & 128);
+          if (!ok || buffer.length < i + remLen) return;
+          var pkt = buffer.slice(0, i + remLen);
+          buffer = buffer.slice(i + remLen);
+          handlePacket(pkt);
+        }
+      };
+      ws.onclose = function () {
+        client.connected = false;
+        clearInterval(pingTimer);
+        scheduleReconnect();
+      };
+      ws.onerror = function () { try { ws.close(); } catch (e) {} };
+    }
+    function scheduleReconnect() {
+      if (client.closed) return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, delay);
+      delay = Math.min(delay * 1.6, 10000);
+    }
+    client.subscribe = function (topic) {
+      if (client.subs.indexOf(topic) < 0) client.subs.push(topic);
+      if (client.connected) sendSubscribe(topic);
+    };
+    client.publish = function (topic, obj) {
+      var pkt = packet(0x30, concat([encodeStr(topic), enc.encode(JSON.stringify(obj))]));
+      if (sendRaw(pkt)) return true;
+      if (client.queue.length < 30) client.queue.push(pkt);
+      return false;
+    };
+    client.close = function () {
+      client.closed = true;
+      clearInterval(pingTimer);
+      clearTimeout(reconnectTimer);
+      if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    };
+    connect();
+    return client;
+  }
+
+  function startMqtt() {
+    stopMqtt();
+    var clientId = "multi-" + randStr(12).toLowerCase();
+    MQTT_BROKERS.forEach(function (broker) {
+      var c = mqttConnect(broker, clientId + "-" + broker.name.split(":")[0].replace(/\W/g, ""),
+        function (topic, msg) { receive(msg); },
+        function () {
+          if (role === "guest") sendToHost("hello", { name: myName });
+          renderStatus();
+        });
+      c.subscribe(role === "host" ? topicToHost() : topicToGuests());
+      mqttClients.push(c);
+    });
+  }
+  function stopMqtt() {
+    mqttClients.forEach(function (c) { c.close(); });
+    mqttClients = [];
+  }
+  function mqttPublish(topic, env) {
+    mqttClients.forEach(function (c) { c.publish(topic, env); });
+  }
+  function mqttAlive() {
+    return mqttClients.some(function (c) { return c.connected; });
+  }
+
+  /* ---------- 送受信（PeerJS優先、ダメならMQTT中継） ---------- */
+  function envelope(to, kind, data) {
+    return { mid: myId + ":" + (++msgSeq) + ":" + Date.now(), from: myId, to: to, kind: kind, data: data || {} };
+  }
+  function sendToGuest(id, kind, data) {
+    var env = envelope(id, kind, data);
+    var c = conns[id];
+    if (c && c.open) { try { c.send(env); return; } catch (e) {} }
+    mqttPublish(topicToGuests(), env);
+  }
+  function broadcast(kind, data) {
+    var env = envelope("all", kind, data);
+    Object.keys(conns).forEach(function (id) {
+      var c = conns[id];
+      if (c && c.open) { try { c.send(env); } catch (e) {} }
+    });
+    mqttPublish(topicToGuests(), env); // PeerJSで届かない人向け（受信側で重複排除）
+  }
+  function sendToHost(kind, data) {
+    var env = envelope("host", kind, data);
+    if (hostConn && hostConn.open) { try { hostConn.send(env); return; } catch (e) {} }
+    mqttPublish(topicToHost(), env);
+  }
+
+  function receive(env) {
+    if (!env || !env.mid || env.from === myId) return;
+    if (seenMids[env.mid]) return;
+    seenMids[env.mid] = 1;
+    seenOrder.push(env.mid);
+    if (seenOrder.length > 2000) {
+      seenOrder.splice(0, 1000).forEach(function (m) { delete seenMids[m]; });
+    }
+    if (role === "host") {
+      if (env.to !== "host") return;
+      onGuestMessage(env.from, env.kind, env.data || {});
+    } else if (role === "guest") {
+      if (env.to !== "all" && env.to !== myId) return;
+      lastHostMsgAt = Date.now();
+      onHostMessage(env.kind, env.data || {});
+    }
+  }
+
+  /* ---------- ホスト側 ---------- */
+  function stateData() {
+    return {
+      members: members.map(function (m) {
+        return { id: m.id, name: m.name, vote: m.vote || null, host: m.id === "host" };
+      }),
+      game: currentGame
+    };
+  }
+  function broadcastState() {
+    broadcast("state", stateData());
+    render();
+  }
+  function onGuestMessage(id, kind, data) {
+    var m = memberById(id);
+    if (kind === "hello") {
+      if (!m) {
+        m = { id: id, name: cleanName(data.name, "ゲスト"), vote: null, lastSeen: Date.now() };
+        members.push(m);
+        toast(m.name + "さんが参加しました");
+      } else {
+        m.name = cleanName(data.name, m.name);
+      }
+      m.lastSeen = Date.now();
+      sendToGuest(id, "state", stateData());
+      broadcastState();
+      return;
+    }
+    if (!m) return; // hello 前のメッセージは無視（hello再送で復旧する）
+    m.lastSeen = Date.now();
+    if (kind === "vote") {
+      m.vote = gameByKey(data.game) ? data.game : null;
+      broadcastState();
+    } else if (kind === "ping") {
+      // lastSeen 更新のみ
+    } else if (kind === "bye") {
+      removeMember(id);
+    } else if (kind === "lobby-request") {
+      showLobbyRequest(m.name);
+    } else if (kind === "game-connect" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "incoming", from: id });
+    } else if (kind === "game-data" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "data", from: id, data: data.payload });
+    } else if (kind === "game-close" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "close-conn", from: id });
+    }
+  }
+  function removeMember(id) {
+    var m = memberById(id);
+    members = members.filter(function (x) { return x.id !== id; });
+    if (conns[id]) { try { conns[id].close(); } catch (e) {} delete conns[id]; }
+    if (m) toast(m.name + "さんが退出しました");
+    if (currentGame) postToBridge({ type: "close-conn", from: id });
+    broadcastState();
+  }
+  function sweepMembers() {
+    var now = Date.now();
+    var gone = members.filter(function (m) {
+      return m.id !== "host" && now - m.lastSeen > 40000 && !(conns[m.id] && conns[m.id].open);
+    });
+    gone.forEach(function (m) { removeMember(m.id); });
+  }
+
+  /* ---------- ゲスト側 ---------- */
+  function onHostMessage(kind, data) {
+    if (kind === "state") {
+      members = data.members || [];
+      var g = data.game || null;
+      if (g && g.session !== loadedSession) {
+        currentGame = g;
+        loadGame(g);
+      } else if (!g && loadedSession) {
+        currentGame = null;
+        unloadGame();
+      } else {
+        currentGame = g;
+      }
+      render();
+    } else if (kind === "start") {
+      currentGame = data.game;
+      if (data.game && data.game.session !== loadedSession) loadGame(data.game);
+      render();
+    } else if (kind === "lobby") {
+      currentGame = null;
+      unloadGame();
+      render();
+      toast("ロビーに戻りました。次のゲームを選ぼう");
+    } else if (kind === "game-connect-ack" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "connect-ack" });
+    } else if (kind === "game-data" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "data", from: "host", data: data.payload });
+    } else if (kind === "game-close" && currentGame && data.session === currentGame.session) {
+      postToBridge({ type: "close-conn", from: "host" });
+    } else if (kind === "notice") {
+      toast(data.text || "");
+    } else if (kind === "room-closed") {
+      resetLocal();
+      toast("ホストが部屋を閉じました");
+    }
+  }
+
+  /* ---------- 部屋の作成・参加 ---------- */
+  function peerOptions() {
+    return {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ],
+        iceCandidatePoolSize: 4,
+        rtcpMuxPolicy: "require",
+        iceTransportPolicy: "all",
+        sdpSemantics: "unified-plan"
+      }
+    };
+  }
+  function saveName() {
+    try { localStorage.setItem("multi-name", myName); } catch (e) {}
+  }
+  function enterRoomUi() {
+    $("entryCard").hidden = true;
+    $("roomCard").hidden = false;
+    $("roomCodeText").textContent = roomCode;
+    var url = inviteUrl();
+    $("inviteLink").value = url;
+    $("qrBox").innerHTML = "";
+    if (url && typeof window.QRCode !== "undefined") {
+      new window.QRCode($("qrBox"), { text: url, width: 180, height: 180, correctLevel: window.QRCode.CorrectLevel.M });
+    }
+    $("roomTitle").textContent = role === "host" ? "あなたの部屋（ホスト）" : "参加中の部屋";
+    $("roomNote").textContent = role === "host"
+      ? "QRコードか招待リンクを友達に送ってください。全員が入ったらゲームを選んでスタート！"
+      : "ホストがゲームをスタートすると、全員の画面が自動で切り替わります。";
+    render();
+  }
+  function inviteUrl() {
+    if (/^https?:$/.test(location.protocol)) {
+      return location.origin + location.pathname + "?r=" + roomCode;
+    }
+    return "";
+  }
+
+  function createRoom() {
+    myName = cleanName($("nameInput").value, "ホスト");
+    saveName();
+    role = "host";
+    myId = "host";
+    roomCode = randStr(6);
+    members = [{ id: "host", name: myName, vote: null, lastSeen: Date.now() }];
+    currentGame = null;
+    enterRoomUi();
+    startMqtt();
+    startHostPeer(0);
+    timers.push(setInterval(function () { broadcastState(); sweepMembers(); }, 10000));
+    renderStatus();
+  }
+  function startHostPeer(attempt) {
+    if (typeof window.Peer === "undefined") { renderStatus(); return; }
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    peer = new Peer(PEER_PREFIX + roomCode, peerOptions());
+    var thisPeer = peer;
+    peer.on("open", function () { renderStatus(); });
+    peer.on("connection", function (conn) {
+      var guestId = conn.metadata && conn.metadata.guestId;
+      conn.on("data", function (env) {
+        if (env && env.from) {
+          guestId = env.from;
+          conns[guestId] = conn;
+        }
+        receive(env);
+      });
+      conn.on("close", function () {
+        if (guestId && conns[guestId] === conn) delete conns[guestId];
+        renderStatus();
+      });
+      conn.on("error", function () {});
+      if (guestId) conns[guestId] = conn;
+    });
+    peer.on("error", function (err) {
+      if (peer !== thisPeer || role !== "host") return;
+      if (err && err.type === "unavailable-id" && attempt < 5 && members.length <= 1) {
+        roomCode = randStr(6);
+        enterRoomUi();
+        startMqtt();
+        startHostPeer(attempt + 1);
+        return;
+      }
+      renderStatus();
+    });
+    peer.on("disconnected", function () {
+      if (peer === thisPeer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+    });
+  }
+
+  function joinRoom(code) {
+    myName = cleanName($("nameInput").value, "ゲスト");
+    saveName();
+    role = "guest";
+    myId = "g" + randStr(10).toLowerCase();
+    roomCode = code;
+    members = [];
+    currentGame = null;
+    lastHostMsgAt = 0;
+    enterRoomUi();
+    startMqtt();
+    startGuestPeer();
+    sendToHost("hello", { name: myName });
+    // ホストが見つかるまで hello を送り直す。その後は ping で生存確認
+    timers.push(setInterval(function () {
+      if (!memberById(myId)) sendToHost("hello", { name: myName });
+      else sendToHost("ping", {});
+      renderStatus();
+    }, 5000));
+    renderStatus();
+  }
+  function startGuestPeer() {
+    if (typeof window.Peer === "undefined") { renderStatus(); return; }
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    peer = new Peer(peerOptions());
+    var thisPeer = peer;
+    peer.on("open", function () {
+      if (peer !== thisPeer || role !== "guest") return;
+      hostConn = peer.connect(PEER_PREFIX + roomCode, {
+        serialization: "json",
+        metadata: { guestId: myId, name: myName }
+      });
+      hostConn.on("open", function () {
+        sendToHost("hello", { name: myName });
+        renderStatus();
+      });
+      hostConn.on("data", function (env) { receive(env); });
+      hostConn.on("close", function () { renderStatus(); });
+      hostConn.on("error", function () {});
+    });
+    peer.on("error", function () { renderStatus(); });
+    peer.on("disconnected", function () {
+      if (peer === thisPeer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+    });
+  }
+
+  function leaveRoom() {
+    if (role === "guest") sendToHost("bye", {});
+    if (role === "host") broadcast("room-closed", {});
+    resetLocal();
+  }
+  function resetLocal() {
+    timers.forEach(clearInterval);
+    timers = [];
+    stopMqtt();
+    Object.keys(conns).forEach(function (id) { try { conns[id].close(); } catch (e) {} });
+    conns = {};
+    if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+    if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    role = null; myId = null; roomCode = ""; members = []; currentGame = null;
+    unloadGame();
+    $("roomCard").hidden = true;
+    $("entryCard").hidden = false;
+    $("lobbyRequest").hidden = true;
+    render();
+    renderStatus();
+  }
+
+  /* ---------- ゲーム開始・ロビー復帰 ---------- */
+  function startGame(key) {
+    if (role !== "host") return;
+    var g = gameByKey(key);
+    if (!g) return;
+    currentGame = { key: key, session: Date.now().toString(36) + randStr(4) };
+    broadcast("start", { game: currentGame });
+    broadcastState();
+    loadGame(currentGame);
+    render();
+  }
+  function backToLobby() {
+    if (role !== "host") return;
+    currentGame = null;
+    broadcast("lobby", {});
+    broadcastState();
+    unloadGame();
+    $("lobbyRequest").hidden = true;
+    render();
+    toast("ロビーに戻りました。次のゲームを選ぼう");
+  }
+  function loadGame(game) {
+    var g = gameByKey(game.key);
+    if (!g) return;
+    loadedSession = game.session;
+    bridgeReady = false;
+    bridgeQueue = [];
+    $("gameTitle").textContent = g.name;
+    $("gameSub").textContent = "部屋コード " + roomCode + " ・ " + members.length + "人";
+    $("backBtn").textContent = role === "host" ? "みんなでロビーに戻る" : "ロビーに戻るよう頼む";
+    $("gameView").hidden = false;
+    var src = g.file + "?roommode=" + role + "&name=" + encodeURIComponent(myName);
+    if (role === "guest") src += "&" + g.guestParam + "=" + roomCode;
+    $("gameFrame").src = src;
+  }
+  function unloadGame() {
+    loadedSession = null;
+    bridgeReady = false;
+    bridgeQueue = [];
+    $("gameView").hidden = true;
+    $("gameFrame").src = "about:blank";
+  }
+
+  /* ---------- iframe（ゲーム）との橋渡し ---------- */
+  function postToBridge(msg) {
+    msg.__room = 1;
+    if (!bridgeReady) { bridgeQueue.push(msg); return; }
+    var frame = $("gameFrame");
+    if (frame.contentWindow) {
+      frame.contentWindow.postMessage(msg, /^https?:$/.test(location.protocol) ? location.origin : "*");
+    }
+  }
+  window.addEventListener("message", function (ev) {
+    var frame = $("gameFrame");
+    if (ev.source !== frame.contentWindow) return;
+    var msg = ev.data;
+    if (!msg || msg.__room !== 1 || !currentGame) return;
+    var session = currentGame.session;
+    if (msg.type === "ready") {
+      bridgeReady = true;
+      var q = bridgeQueue; bridgeQueue = [];
+      q.forEach(postToBridge);
+    } else if (msg.type === "connect" && role === "guest") {
+      sendToHost("game-connect", { session: session });
+    } else if (msg.type === "connect-ack" && role === "host") {
+      sendToGuest(msg.to, "game-connect-ack", { session: session });
+    } else if (msg.type === "data") {
+      if (role === "host") sendToGuest(msg.to, "game-data", { session: session, payload: msg.data });
+      else sendToHost("game-data", { session: session, payload: msg.data });
+    } else if (msg.type === "close-conn") {
+      if (role === "host") sendToGuest(msg.to, "game-close", { session: session });
+      else sendToHost("game-close", { session: session });
+    } else if (msg.type === "lobby-request") {
+      if (role === "host") backToLobby();
+      else {
+        sendToHost("lobby-request", {});
+        toast("ホストにロビーへ戻るよう頼みました");
+      }
+    }
+    // peer-destroy はゲーム側の後片付け。部屋の接続はロビーが保持するので何もしない
+  });
+
+  function showLobbyRequest(name) {
+    var el = $("lobbyRequest");
+    el.innerHTML = "";
+    var span = document.createElement("span");
+    span.textContent = name + "さんがロビーに戻りたがっています。";
+    el.appendChild(span);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small primary";
+    btn.style.marginLeft = "10px";
+    btn.textContent = "みんなでロビーに戻る";
+    btn.onclick = backToLobby;
+    el.appendChild(btn);
+    el.hidden = false;
+    toast(name + "さんがロビーに戻りたがっています");
+  }
+
+  /* ---------- 描画 ---------- */
+  function avatarColor(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+  function renderStatus() {
+    var el = $("navStatus");
+    if (!role) {
+      el.textContent = "未接続";
+      el.classList.remove("on");
+      return;
+    }
+    el.classList.add("on");
+    if (role === "host") {
+      el.textContent = "ホスト ・ " + members.length + "人 ・ 部屋 " + roomCode;
+    } else if (memberById(myId)) {
+      var stale = Date.now() - lastHostMsgAt > 35000;
+      el.textContent = (stale ? "ホストと通信できていません" : "参加中") + " ・ " + members.length + "人 ・ 部屋 " + roomCode;
+    } else {
+      el.textContent = "ホストを探しています… 部屋 " + roomCode;
+    }
+  }
+  function myVote() {
+    var m = memberById(myId);
+    return m ? m.vote : null;
+  }
+  function topVotedGame() {
+    var counts = {};
+    members.forEach(function (m) { if (m.vote) counts[m.vote] = (counts[m.vote] || 0) + 1; });
+    var best = null, bestN = 0;
+    GAMES.forEach(function (g) {
+      if ((counts[g.key] || 0) > bestN) { best = g; bestN = counts[g.key]; }
+    });
+    return best;
+  }
+  function render() {
+    renderStatus();
+    // メンバー一覧
+    var list = $("memberList");
+    list.innerHTML = "";
+    members.forEach(function (m) {
+      var li = document.createElement("li");
+      var av = document.createElement("span");
+      av.className = "avatar";
+      av.style.background = avatarColor(m.id);
+      av.textContent = (m.name || "?").slice(0, 1);
+      li.appendChild(av);
+      var nm = document.createElement("span");
+      nm.textContent = m.name + (m.id === myId ? "（あなた）" : "");
+      li.appendChild(nm);
+      if (m.id === "host") {
+        var b = document.createElement("span");
+        b.className = "badge";
+        b.textContent = "ホスト";
+        li.appendChild(b);
+      } else if (m.vote && gameByKey(m.vote)) {
+        var v = document.createElement("span");
+        v.className = "badge vote";
+        v.textContent = gameByKey(m.vote).name;
+        li.appendChild(v);
+      }
+      list.appendChild(li);
+    });
+    if (role === "guest" && !memberById(myId)) {
+      var li2 = document.createElement("li");
+      li2.textContent = "ホストに接続しています…（コードが合っているか、ホストの画面が開いているか確認してください）";
+      list.appendChild(li2);
+    }
+    // ゲームカード
+    var grid = $("gameGrid");
+    grid.innerHTML = "";
+    GAMES.forEach(function (g) {
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "game" + (myVote() === g.key ? " mine" : "");
+      var voters = members.filter(function (m) { return m.vote === g.key; });
+      card.innerHTML =
+        '<span class="icon" style="background:' + g.color + '">' +
+        '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + g.icon + "</svg></span>" +
+        "<h3></h3><span class=\"meta\"></span>" +
+        '<span class="voters">' + voters.map(function (m) {
+          return '<span class="voter"></span>';
+        }).join("") + "</span>";
+      card.querySelector("h3").textContent = g.name;
+      card.querySelector(".meta").textContent = g.meta;
+      var chips = card.querySelectorAll(".voter");
+      voters.forEach(function (m, i) { chips[i].textContent = m.name; });
+      card.onclick = function () { vote(g.key); };
+      if (role === "host") {
+        var start = document.createElement("span");
+        start.className = "btn small primary start";
+        start.textContent = "このゲームでスタート";
+        start.onclick = function (ev) {
+          ev.stopPropagation();
+          startGame(g.key);
+        };
+        card.appendChild(start);
+      }
+      grid.appendChild(card);
+    });
+    // ヒントとスタートボタン
+    var hint = $("gamesHint");
+    var bar = $("startBar");
+    if (!role) {
+      hint.textContent = "まず部屋に入ってください";
+      bar.hidden = true;
+    } else if (role === "guest") {
+      hint.textContent = "遊びたいゲームをタップして希望を出そう。スタートはホストが押します";
+      bar.hidden = true;
+    } else {
+      hint.textContent = "みんなの希望を見て、スタートするゲームを選んでください（カードのタップで自分の希望も出せます）";
+      bar.hidden = false;
+      var top = topVotedGame();
+      var btn = $("startBtn");
+      if (top) {
+        btn.textContent = "「" + top.name + "」でスタート";
+        btn.disabled = false;
+        btn.onclick = function () { startGame(top.key); };
+        $("startHint").textContent = members.length + "人で遊びます";
+      } else {
+        btn.textContent = "ゲームを選んでスタート";
+        btn.disabled = true;
+        btn.onclick = null;
+        $("startHint").textContent = "カードをタップすると希望が出ます";
+      }
+    }
+    if (currentGame && !$("gameView").hidden) {
+      $("gameSub").textContent = "部屋コード " + roomCode + " ・ " + members.length + "人";
+    }
+  }
+  function vote(key) {
+    if (!role) { toast("まず部屋に入ってください"); return; }
+    var next = myVote() === key ? null : key;
+    if (role === "host") {
+      var m = memberById("host");
+      if (m) m.vote = next;
+      broadcastState();
+    } else {
+      var me = memberById(myId);
+      if (me) me.vote = next; // 先に画面へ反映し、ホストの状態配信で確定する
+      sendToHost("vote", { game: next });
+      render();
+    }
+  }
+
+  /* ---------- 入口の操作 ---------- */
+  function showError(text) {
+    var el = $("entryError");
+    el.textContent = text;
+    el.hidden = !text;
+  }
+  $("createBtn").onclick = function () { showError(""); createRoom(); };
+  $("joinBtn").onclick = function () {
+    var code = $("codeInput").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { showError("部屋コードは6文字です"); return; }
+    showError("");
+    joinRoom(code);
+  };
+  $("codeInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") $("joinBtn").click();
+  });
+  $("leaveBtn").onclick = leaveRoom;
+  $("copyBtn").onclick = function () {
+    var url = $("inviteLink").value;
+    if (!url) { toast("部屋コード " + roomCode + " を伝えてください"); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        function () { toast("招待リンクをコピーしました"); },
+        function () { toast(url); });
+    } else {
+      $("inviteLink").select();
+      toast("リンクを選択しました。コピーしてください");
+    }
+  };
+  $("backBtn").onclick = function () {
+    if (role === "host") backToLobby();
+    else {
+      sendToHost("lobby-request", {});
+      toast("ホストにロビーへ戻るよう頼みました");
+    }
+  };
+  window.addEventListener("pagehide", function () {
+    if (role === "guest") sendToHost("bye", {});
+  });
+
+  /* ---------- 起動 ---------- */
+  try {
+    var saved = localStorage.getItem("multi-name");
+    if (saved) $("nameInput").value = saved;
+  } catch (e) {}
+  var params = new URLSearchParams(location.search);
+  var inviteCode = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (inviteCode.length === 6) {
+    $("codeInput").value = inviteCode;
+    if ($("nameInput").value.trim()) {
+      joinRoom(inviteCode);
+    } else {
+      $("nameInput").focus();
+      toast("名前を入れて「参加する」を押してください");
+    }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
