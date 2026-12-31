@@ -1,0 +1,1226 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>つなげ！日本鉄道 | みんなの遊び場</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="room-bridge.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100dvh;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    background:radial-gradient(1000px 560px at 50% -10%,#175c46 0%,#0e3a2e 55%,#08241c 100%);color:#f7f2e3}
+  header{padding:16px 20px 4px;text-align:center}
+  h1{font-size:clamp(26px,5vw,40px);margin:0;letter-spacing:.05em}
+  .lead{opacity:.88;margin:6px 0 0;line-height:1.7;font-size:14px}
+  main{max-width:1280px;margin:0 auto;padding:14px}
+  .card{background:#fffdf4;color:#21332b;border-radius:18px;padding:20px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  .hidden{display:none!important}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;cursor:pointer;
+    background:linear-gradient(135deg,#ffb02e,#ff6b4a);color:#fff;box-shadow:0 4px 0 #c24e2e;transition:transform .1s}
+  button:active{transform:translateY(2px);box-shadow:none}
+  button.sub{background:#2e7d5b;box-shadow:0 4px 0 #1c5240}
+  button.ghost{background:#e8e2d0;color:#21332b;box-shadow:0 4px 0 #c9c0a4}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  input{font:inherit;font-size:16px;padding:11px 14px;border:2px solid #d8d0ba;border-radius:12px;background:#fff;color:#21332b}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:980px;margin:24px auto}
+  .choice{text-align:center}
+  .choice .icon{font-size:44px}
+  .choice p{color:rgba(33,51,43,.75);line-height:1.7;font-size:14px}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+  .small{font-size:13px;color:rgba(33,51,43,.75);line-height:1.7}
+  #hostView{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}
+  #hostSide{max-height:calc(100dvh - 130px);overflow-y:auto;overscroll-behavior:contain}
+  #boardWrap{background:linear-gradient(160deg,#0d2f3f,#0a2436);border-radius:18px;padding:8px;
+    box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  #boardWrap svg,#guestMap svg{width:100%;height:auto;display:block}
+  .roomCode{font-size:34px;font-weight:900;letter-spacing:.3em;text-align:center;margin:4px 0}
+  #qrBox{display:grid;place-items:center;margin:8px auto}
+  #playerList{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+  #playerList li{background:#f6f1de;border-radius:12px;padding:8px 12px;font-weight:800}
+  .check{display:flex;gap:8px;align-items:center;font-weight:700;margin:10px 0;font-size:14px}
+  .check input{width:20px;height:20px}
+  .prow{display:flex;align-items:center;gap:8px;background:#f6f1de;border-radius:12px;padding:8px 12px;margin:6px 0;font-weight:800}
+  .prow.turn{outline:3px solid #ffb02e}
+  .prow .dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.2)}
+  .prow .meta{margin-left:auto;font-size:12px;color:rgba(33,51,43,.75);font-weight:700;text-align:right}
+  .hand{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 12px;font-weight:900;
+    color:#fff;font-size:14px;border:2px solid rgba(0,0,0,.15)}
+  .chip.zero{opacity:.28}
+  .ticket{background:#fff8e1;border:2px dashed #d8a93c;border-radius:12px;padding:9px 12px;margin:6px 0;font-weight:800}
+  .ticket.done{background:#e3f4ec;border-color:#2fbf8f}
+  .ticket .pts{float:right;color:#b07d10}
+  .faceup{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .fcard{width:52px;height:72px;border-radius:10px;border:3px solid rgba(0,0,0,.2);color:#fff;font-weight:900;
+    display:grid;place-items:center;font-size:22px;padding:0;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+  .fcard.deck{background:#21332b;font-size:13px;line-height:1.3}
+  .claim-list{display:grid;gap:6px;margin:8px 0}
+  .claim-btn{background:#fff;color:#21332b;border:2px solid #d8d0ba;box-shadow:none;border-radius:12px;
+    padding:10px 12px;text-align:left;font-size:14px;display:flex;align-items:center;gap:8px}
+  .claim-btn .sw{width:22px;height:12px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.25)}
+  .claim-btn .star{color:#e8a100}
+  .banner{background:#21332b;color:#f7f2e3;border-radius:14px;padding:12px 16px;font-weight:900;text-align:center;margin:10px 0}
+  .banner.mine{background:linear-gradient(135deg,#ffb02e,#ff6b4a)}
+  .log{font-size:12.5px;color:rgba(33,51,43,.8);line-height:1.8;max-height:150px;overflow-y:auto}
+  h3{margin:16px 0 6px;font-size:16px}
+  #guestView{max-width:560px;margin:0 auto}
+  #guestMap{background:linear-gradient(160deg,#0d2f3f,#0a2436);border-radius:14px;padding:6px;margin:10px 0}
+  #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-16px);z-index:80;background:#21332b;color:#f7f2e3;
+    font-weight:800;border-radius:999px;padding:12px 22px;box-shadow:0 14px 34px rgba(0,0,0,.4);
+    opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .portal-menu{position:fixed;top:10px;left:10px;z-index:60}
+  .portal-menu>summary{list-style:none;cursor:pointer;width:40px;height:40px;border-radius:50%;
+    background:rgba(33,51,43,.85);display:grid;place-items:center}
+  .portal-menu>summary::-webkit-details-marker{display:none}
+  .portal-panel{position:absolute;top:48px;left:0;background:#fffdf4;color:#21332b;border-radius:16px;
+    padding:14px;width:230px;box-shadow:0 18px 44px rgba(0,0,0,.4)}
+  .portal-panel b{display:block}
+  .portal-panel span{font-size:12px;color:rgba(33,51,43,.7)}
+  .portal-item{display:block;width:100%;text-align:left;margin-top:8px;background:#f0ead8;color:#21332b;
+    box-shadow:none;text-decoration:none;font-weight:900;border-radius:999px;padding:11px 16px}
+  .result-table{width:100%;border-collapse:collapse;font-weight:800}
+  .result-table td,.result-table th{padding:8px 6px;border-bottom:1px solid #e8e2d0;text-align:right}
+  .result-table td:first-child,.result-table th:first-child{text-align:left}
+  @media(max-width:860px){
+    #hostView{grid-template-columns:minmax(0,1fr)}
+    #hostSide{max-height:none;order:2}
+    header{padding-top:12px}
+    .lead{font-size:13px}
+  }
+</style>
+</head>
+<body>
+<details class="portal-menu" id="portalMenu">
+  <summary aria-label="メニューを開く"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+  <div class="portal-panel" role="menu">
+    <b>つなげ！日本鉄道</b><span>みんなの遊び場</span>
+    <a class="portal-item" href="index.html">ロビーに戻る →</a>
+    <button type="button" class="portal-item" id="portalFsBtn">全画面表示 ↗</button>
+  </div>
+</details>
+
+<header>
+  <h1>🚃 つなげ！日本鉄道</h1>
+  <p class="lead">PCの大きな地図を見ながら、カードを集めて路線を建設。秘密の目的地カードをつなげて高得点を狙おう（2〜4人・30〜45分）</p>
+</header>
+<main>
+  <section id="lobbyView" class="choices">
+    <div class="card choice">
+      <div class="icon">🖥️</div><h2>PCでホストになる</h2>
+      <p>この画面が大きな地図になります。QRコードをスマホで読み取って参加してもらってください。手札と目的地カードは各自のスマホにだけ表示されます。</p>
+      <button id="hostBtn">ホスト画面を開く</button>
+    </div>
+    <div class="card choice">
+      <div class="icon">📱</div><h2>スマホで参加する</h2>
+      <p>ホスト画面のQRコードを読み取るか、部屋コードを入力してください。</p>
+      <div class="row"><input id="joinCode" placeholder="部屋コード" maxlength="6" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
+      <button id="joinBtn" class="sub">参加</button></div>
+    </div>
+    <div class="card choice">
+      <div class="icon">🤖</div><h2>1人でCPU対戦</h2>
+      <p>この端末だけでCPU3人と対戦します。まず試すならこれが早いです。</p>
+      <div class="row"><input id="soloName" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <div class="row" style="margin-top:10px"><button id="soloBtn" class="sub" style="width:100%">CPU対戦スタート</button></div>
+    </div>
+  </section>
+
+  <section id="hostView" class="hidden">
+    <div class="card" id="hostSide">
+      <div id="inviteBox">
+        <div class="small" style="text-align:center">スマホでQRコードを読み取って参加</div>
+        <div id="qrBox"></div>
+        <div class="roomCode" id="roomCodeText">------</div>
+        <div class="row"><button id="copyBtn" class="ghost">参加リンクをコピー</button></div>
+      </div>
+      <div id="hostSetup">
+        <h3>参加者 <span id="playerCount"></span></h3>
+        <ul id="playerList"></ul>
+        <label class="check"><input type="checkbox" id="hostPlay" checked> ホストも参加する（手札はこの画面に表示されます）</label>
+        <label class="check"><input type="checkbox" id="cpuFill" checked> CPUを補充して4人で対戦する</label>
+        <div class="row" style="margin-top:12px">
+          <button id="startBtn">ゲームスタート</button>
+          <button id="resumeBtn" class="ghost hidden">前回の続きから</button>
+        </div>
+        <p class="small">ルール：自分の番に「カードを2枚引く」「路線を1つ建設」「目的地カードを引く」のどれか1つ。列車コマが残り2個以下になったら最後の1巡で終了。目的地をつなげると加点、つなげられないと減点。最長路線には+10点。</p>
+      </div>
+      <div id="hostGame" class="hidden">
+        <div id="hostBanner"></div>
+        <div id="hostPlayers"></div>
+        <h3>場のカード</h3>
+        <div id="hostFaceup"></div>
+        <div id="hostMyPanel"></div>
+        <h3>記録</h3>
+        <div class="log" id="hostLog"></div>
+      </div>
+      <p class="small" id="connState">接続を準備しています…</p>
+    </div>
+    <div id="boardWrap"><div id="board"></div></div>
+  </section>
+
+  <section id="guestView" class="card hidden">
+    <h2 id="guestTitle" style="text-align:center;margin-top:0">参加する</h2>
+    <div id="guestSetup">
+      <div class="row"><input id="nameInput" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <p class="small" style="text-align:center">部屋コード：<b id="guestCode"></b></p>
+      <button id="connectBtn" class="sub" style="width:100%">ホストに接続する</button>
+    </div>
+    <div id="guestPlay" class="hidden">
+      <div id="guestBanner"></div>
+      <details>
+        <summary style="font-weight:900;cursor:pointer;padding:8px 0">🗺️ 地図を見る（路線タップでも建設できます）</summary>
+        <div id="guestMap"></div>
+      </details>
+      <div id="guestPlayers"></div>
+      <h3>場のカード</h3>
+      <div id="guestFaceup"></div>
+      <div id="guestMyPanel"></div>
+      <h3>記録</h3>
+      <div class="log" id="guestLog"></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+  var CANONICAL_URL = "https://hey254584under-ground.github.io/multi_games/railway.html";
+  var PEER_PREFIX = "railway-japan-v1-";
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  var PLAYER_COLORS = ["#e4572e", "#2e86e4", "#f2b705", "#37b24d"];
+  var CPU_NAMES = ["ゴリラCPU", "チーターCPU", "忍者CPU"];
+  var TRAINS = 32;
+  var ROUTE_POINTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 };
+  var CARD_COLORS = ["red", "blue", "green", "yellow", "purple", "black"];
+  var COLOR_JA = { red: "赤", blue: "青", green: "緑", yellow: "黄", purple: "紫", black: "黒", gray: "灰", wild: "虹" };
+  var COLOR_HEX = { red: "#e03131", blue: "#1971c2", green: "#2f9e44", yellow: "#f08c00",
+                    purple: "#7048e8", black: "#343a40", gray: "#adb5bd", wild: "#e64980" };
+
+  var CITIES = {
+    asahikawa: ["旭川", 800, 55], kushiro: ["釧路", 885, 80], obihiro: ["帯広", 845, 108],
+    sapporo: ["札幌", 762, 98], hakodate: ["函館", 732, 152],
+    aomori: ["青森", 712, 198], morioka: ["盛岡", 722, 242], akita: ["秋田", 672, 248],
+    sendai: ["仙台", 728, 298], fukushima: ["福島", 702, 338], mito: ["水戸", 745, 368],
+    tokyo: ["東京", 708, 408], chiba: ["千葉", 752, 428],
+    niigata: ["新潟", 612, 300], nagano: ["長野", 602, 356], matsumoto: ["松本", 578, 384],
+    toyama: ["富山", 542, 330], kanazawa: ["金沢", 508, 346], fukui: ["福井", 482, 368],
+    gifu: ["岐阜", 542, 406], nagoya: ["名古屋", 562, 438], shizuoka: ["静岡", 638, 436],
+    hamamatsu: ["浜松", 598, 448],
+    kyoto: ["京都", 472, 410], osaka: ["大阪", 448, 438], kobe: ["神戸", 418, 448],
+    wakayama: ["和歌山", 444, 488], okayama: ["岡山", 358, 456], hiroshima: ["広島", 292, 466],
+    matsuyama: ["松山", 272, 506], kochi: ["高知", 308, 546], tokushima: ["徳島", 352, 516],
+    fukuoka: ["福岡", 182, 506], oita: ["大分", 238, 536], nagasaki: ["長崎", 122, 542],
+    kumamoto: ["熊本", 172, 562], kagoshima: ["鹿児島", 152, 624]
+  };
+  // [都市A, 都市B, 長さ, 色]
+  var ROUTE_DEFS = [
+    ["sapporo","asahikawa",2,"green"],["asahikawa","kushiro",4,"blue"],["kushiro","obihiro",2,"yellow"],
+    ["obihiro","sapporo",4,"purple"],["sapporo","hakodate",3,"red"],["hakodate","aomori",2,"gray"],
+    ["aomori","akita",3,"orange"],["aomori","morioka",2,"blue"],["morioka","sendai",2,"green"],
+    ["akita","sendai",3,"purple"],["akita","niigata",4,"yellow"],["sendai","fukushima",1,"red"],
+    ["fukushima","mito",2,"orange"],["mito","tokyo",2,"blue"],["tokyo","chiba",1,"green"],
+    ["fukushima","niigata",3,"gray"],["niigata","nagano",2,"purple"],["niigata","toyama",3,"blue"],
+    ["toyama","kanazawa",1,"red"],["kanazawa","fukui",1,"green"],["fukui","kyoto",2,"orange"],
+    ["nagano","tokyo",3,"yellow"],["nagano","matsumoto",1,"blue"],["matsumoto","nagoya",3,"green"],
+    ["tokyo","shizuoka",2,"purple"],["shizuoka","hamamatsu",1,"orange"],["hamamatsu","nagoya",1,"blue"],
+    ["nagoya","gifu",1,"red"],["gifu","kyoto",2,"yellow"],["nagoya","kyoto",2,"green"],
+    ["kyoto","osaka",1,"purple"],["osaka","kobe",1,"orange"],["kobe","okayama",2,"blue"],
+    ["okayama","hiroshima",2,"red"],["hiroshima","fukuoka",3,"yellow"],["fukuoka","kumamoto",2,"green"],
+    ["kumamoto","kagoshima",3,"purple"],["kumamoto","nagasaki",2,"orange"],["nagasaki","fukuoka",2,"blue"],
+    ["fukuoka","oita",2,"red"],["oita","matsuyama",2,"gray"],["matsuyama","kochi",2,"green"],
+    ["kochi","tokushima",2,"yellow"],["tokushima","wakayama",2,"gray"],["wakayama","osaka",1,"blue"],
+    ["kyoto","wakayama",2,"purple"],["okayama","matsuyama",2,"gray"],["hiroshima","matsuyama",2,"gray"],
+    ["kanazawa","nagano",3,"gray"],["toyama","nagano",2,"orange"],["gifu","matsumoto",2,"purple"],
+    ["sendai","niigata",4,"gray"],["mito","chiba",2,"purple"]
+  ];
+  // orange は yellow カードで支払う（見た目の色分け用）
+  var ROUTES = ROUTE_DEFS.map(function (d, i) {
+    return { id: i, a: d[0], b: d[1], len: d[2], color: d[3] === "orange" ? "yellow" : d[3], disp: d[3] };
+  });
+  var TICKET_PAIRS = [
+    ["sapporo","tokyo"],["sapporo","osaka"],["asahikawa","hiroshima"],["hakodate","nagoya"],
+    ["aomori","kyoto"],["sendai","fukuoka"],["tokyo","kagoshima"],["tokyo","hiroshima"],
+    ["niigata","osaka"],["kanazawa","tokyo"],["nagano","kobe"],["tokyo","matsuyama"],
+    ["nagoya","fukuoka"],["kyoto","kagoshima"],["osaka","nagasaki"],["sapporo","fukuoka"],
+    ["akita","nagoya"],["sendai","kyoto"],["tokyo","kochi"],["kanazawa","hiroshima"],
+    ["niigata","kobe"],["fukushima","osaka"],["tokyo","oita"],["nagoya","matsuyama"],
+    ["kyoto","fukuoka"],["sapporo","nagoya"],["morioka","osaka"],["tokyo","wakayama"],
+    ["toyama","hiroshima"],["shizuoka","kobe"],["asahikawa","tokyo"],["sendai","kagoshima"]
+  ];
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function cityName(id) { return CITIES[id][0]; }
+  function routeName(r) { return cityName(r.a) + "〜" + cityName(r.b); }
+
+  // 最短経路（owners があれば自分の路線=0、他人の路線=通行不可）
+  function shortestPath(from, to, owners, meIdx) {
+    var dist = {}, prev = {}, visited = {};
+    Object.keys(CITIES).forEach(function (c) { dist[c] = Infinity; });
+    dist[from] = 0;
+    for (;;) {
+      var cur = null, best = Infinity;
+      Object.keys(dist).forEach(function (c) {
+        if (!visited[c] && dist[c] < best) { best = dist[c]; cur = c; }
+      });
+      if (cur === null || cur === to) break;
+      visited[cur] = true;
+      ROUTES.forEach(function (r) {
+        var next = r.a === cur ? r.b : r.b === cur ? r.a : null;
+        if (!next) return;
+        var cost = r.len;
+        if (owners) {
+          var o = owners[r.id];
+          if (o === meIdx) cost = 0;
+          else if (o !== undefined && o !== null) return;
+        }
+        if (dist[cur] + cost < dist[next]) {
+          dist[next] = dist[cur] + cost;
+          prev[next] = { from: cur, route: r.id };
+        }
+      });
+    }
+    if (dist[to] === Infinity) return null;
+    var path = [], c = to;
+    while (c !== from) {
+      var p = prev[c];
+      if (!p) break;
+      path.unshift(p.route);
+      c = p.from;
+    }
+    return { dist: dist[to], routes: path };
+  }
+  var TICKETS = TICKET_PAIRS.map(function (p, i) {
+    var sp = shortestPath(p[0], p[1], null, -1);
+    return { id: i, a: p[0], b: p[1], points: Math.max(4, Math.round(sp.dist * 0.85)) };
+  });
+
+  function emptyHand() {
+    var h = { wild: 0 };
+    CARD_COLORS.forEach(function (c) { h[c] = 0; });
+    return h;
+  }
+  function handCount(h) {
+    return CARD_COLORS.reduce(function (s, c) { return s + h[c]; }, 0) + h.wild;
+  }
+  function canPay(hand, route) {
+    if (route.color === "gray") {
+      var max = Math.max.apply(null, CARD_COLORS.map(function (c) { return hand[c]; }));
+      return max + hand.wild >= route.len;
+    }
+    return hand[route.color] + hand.wild >= route.len;
+  }
+  function payFor(hand, route) {
+    var color = route.color;
+    if (color === "gray") {
+      color = CARD_COLORS.slice().sort(function (x, y) { return hand[y] - hand[x]; })[0];
+    }
+    var useColor = Math.min(hand[color], route.len);
+    var useWild = route.len - useColor;
+    hand[color] -= useColor;
+    hand.wild -= useWild;
+    var paid = [];
+    for (var i = 0; i < useColor; i++) paid.push(color);
+    for (var j = 0; j < useWild; j++) paid.push("wild");
+    return paid;
+  }
+  function connectedCities(owners, meIdx) {
+    var adj = {};
+    ROUTES.forEach(function (r) {
+      if (owners[r.id] !== meIdx) return;
+      (adj[r.a] = adj[r.a] || []).push(r.b);
+      (adj[r.b] = adj[r.b] || []).push(r.a);
+    });
+    return adj;
+  }
+  function ticketDone(owners, meIdx, ticket) {
+    var adj = connectedCities(owners, meIdx);
+    var seen = {}, stack = [ticket.a];
+    while (stack.length) {
+      var c = stack.pop();
+      if (c === ticket.b) return true;
+      if (seen[c]) continue;
+      seen[c] = true;
+      (adj[c] || []).forEach(function (n) { stack.push(n); });
+    }
+    return false;
+  }
+  function longestRoute(owners, meIdx) {
+    var mine = ROUTES.filter(function (r) { return owners[r.id] === meIdx; });
+    var adj = {};
+    mine.forEach(function (r) {
+      (adj[r.a] = adj[r.a] || []).push(r);
+      (adj[r.b] = adj[r.b] || []).push(r);
+    });
+    var best = 0;
+    function dfs(city, used, total) {
+      if (total > best) best = total;
+      (adj[city] || []).forEach(function (r) {
+        if (used[r.id]) return;
+        used[r.id] = true;
+        dfs(r.a === city ? r.b : r.a, used, total + r.len);
+        delete used[r.id];
+      });
+    }
+    Object.keys(adj).forEach(function (c) { dfs(c, {}, 0); });
+    return best;
+  }
+
+  /* ---------- ゲームエンジン（ホストが保持する状態 G） ---------- */
+  var G = null;
+  function log(msg) {
+    G.log.push(msg);
+    if (G.log.length > 60) G.log.splice(0, G.log.length - 60);
+  }
+  function buildDeck() {
+    var deck = [];
+    CARD_COLORS.forEach(function (c) { for (var i = 0; i < 12; i++) deck.push(c); });
+    for (var i = 0; i < 10; i++) deck.push("wild");
+    return shuffle(deck);
+  }
+  function drawFromDeck() {
+    if (!G.deck.length && G.discard.length) {
+      G.deck = shuffle(G.discard);
+      G.discard = [];
+      log("捨て札を混ぜて山札に戻しました");
+    }
+    return G.deck.pop() || null;
+  }
+  function refillFaceup() {
+    for (var guard = 0; guard < 10; guard++) {
+      while (G.faceup.length < 5) {
+        var c = drawFromDeck();
+        if (!c) return;
+        G.faceup.push(c);
+      }
+      var wilds = G.faceup.filter(function (c) { return c === "wild"; }).length;
+      if (wilds < 3 || !G.deck.length) return;
+      G.discard = G.discard.concat(G.faceup);
+      G.faceup = [];
+    }
+  }
+  function newGame(playerDefs) {
+    G = {
+      players: playerDefs.map(function (d, i) {
+        return { name: d.name, color: PLAYER_COLORS[i], isCPU: !!d.isCPU, isHost: !!d.isHost,
+                 hand: emptyHand(), tickets: [], trains: TRAINS, routePoints: 0, connected: !d.isCPU };
+      }),
+      deck: buildDeck(), discard: [], faceup: [], owners: {},
+      ticketDeck: shuffle(TICKETS.map(function (t) { return t.id; })),
+      turn: 0, phase: "ticket", drawsLeft: 2, pending: {}, finalLeft: null,
+      log: [], scores: null, turnCount: 1
+    };
+    G.players.forEach(function (p, i) {
+      for (var k = 0; k < 4; k++) p.hand[drawFromDeck()]++;
+      G.pending[i] = { tickets: [G.ticketDeck.pop(), G.ticketDeck.pop(), G.ticketDeck.pop()], min: 2 };
+    });
+    refillFaceup();
+    log("ゲーム開始！ まず目的地カードを2枚以上選んでください");
+    // CPUは即決
+    G.players.forEach(function (p, i) { if (p.isCPU) cpuKeepTickets(i); });
+    maybeStartPlay();
+    return G;
+  }
+  function maybeStartPlay() {
+    if (G.phase !== "ticket") return;
+    if (Object.keys(G.pending).length === 0) {
+      G.phase = "play";
+      log(G.players[G.turn].name + "さんの番からスタート");
+    }
+  }
+  function keepTickets(idx, ids) {
+    var pend = G.pending[idx];
+    if (!pend) return false;
+    var chosen = ids.filter(function (id) { return pend.tickets.indexOf(id) >= 0; });
+    if (chosen.length < pend.min) return false;
+    var p = G.players[idx];
+    chosen.forEach(function (id) { p.tickets.push(id); });
+    pend.tickets.forEach(function (id) {
+      if (chosen.indexOf(id) < 0) G.ticketDeck.unshift(id);
+    });
+    delete G.pending[idx];
+    log(p.name + "さんが目的地カードを" + chosen.length + "枚引きました");
+    if (G.phase === "ticket") maybeStartPlay();
+    else endTurn(idx);
+    return true;
+  }
+  function endTurn(idx) {
+    var p = G.players[idx];
+    var unclaimed = ROUTES.filter(function (r) { return G.owners[r.id] === undefined; }).length;
+    if (G.finalLeft === null && (p.trains <= 2 || unclaimed <= 2)) {
+      G.finalLeft = G.players.length - 1;
+      log("⚠️ " + p.name + "さんの列車が残りわずか！ 最後の1巡に入ります");
+      if (G.finalLeft === 0) { finishGame(); return; }
+    } else if (G.finalLeft !== null) {
+      G.finalLeft--;
+      if (G.finalLeft <= 0) { finishGame(); return; }
+    }
+    G.turn = (G.turn + 1) % G.players.length;
+    G.drawsLeft = 2;
+    G.turnCount++;
+  }
+  function applyAction(idx, act) {
+    if (!G || G.phase === "finished") return false;
+    var p = G.players[idx];
+    if (!p) return false;
+    if (act.type === "keepTickets") return keepTickets(idx, act.ids || []);
+    if (G.phase !== "play" || G.turn !== idx || G.pending[idx]) return false;
+    if (act.type === "drawDeck") {
+      var c = drawFromDeck();
+      if (!c) return false;
+      p.hand[c]++;
+      G.drawsLeft--;
+      log(p.name + "さんが山札からカードを引きました");
+      if (G.drawsLeft <= 0) endTurn(idx);
+      return true;
+    }
+    if (act.type === "drawFaceup") {
+      var card = G.faceup[act.index];
+      if (!card) return false;
+      if (card === "wild" && G.drawsLeft < 2) return false;
+      G.faceup.splice(act.index, 1);
+      p.hand[card]++;
+      refillFaceup();
+      log(p.name + "さんが場の" + COLOR_JA[card] + "カードを取りました");
+      if (card === "wild") { endTurn(idx); return true; }
+      G.drawsLeft--;
+      if (G.drawsLeft <= 0) endTurn(idx);
+      return true;
+    }
+    if (act.type === "claim") {
+      if (G.drawsLeft < 2) return false;
+      var r = ROUTES[act.routeId];
+      if (!r || G.owners[r.id] !== undefined || p.trains < r.len || !canPay(p.hand, r)) return false;
+      G.discard = G.discard.concat(payFor(p.hand, r));
+      G.owners[r.id] = idx;
+      p.trains -= r.len;
+      p.routePoints += ROUTE_POINTS[r.len];
+      log("🚃 " + p.name + "さんが " + routeName(r) + "（" + r.len + "マス）を建設！ +" + ROUTE_POINTS[r.len] + "点");
+      endTurn(idx);
+      return true;
+    }
+    if (act.type === "drawTickets") {
+      if (G.drawsLeft < 2 || !G.ticketDeck.length) return false;
+      var drawn = [];
+      for (var i = 0; i < 3 && G.ticketDeck.length; i++) drawn.push(G.ticketDeck.pop());
+      G.pending[idx] = { tickets: drawn, min: 1 };
+      log(p.name + "さんが目的地カードを引いています…");
+      return true;
+    }
+    if (act.type === "pass") {
+      log(p.name + "さんはパスしました");
+      endTurn(idx);
+      return true;
+    }
+    return false;
+  }
+  function finishGame() {
+    G.phase = "finished";
+    var longest = G.players.map(function (_, i) { return longestRoute(G.owners, i); });
+    var maxLong = Math.max.apply(null, longest);
+    G.scores = G.players.map(function (p, i) {
+      var ticketPts = 0, done = 0;
+      p.tickets.forEach(function (id) {
+        var t = TICKETS[id];
+        if (ticketDone(G.owners, i, t)) { ticketPts += t.points; done++; }
+        else ticketPts -= t.points;
+      });
+      var bonus = longest[i] === maxLong && maxLong > 0 ? 10 : 0;
+      return { route: p.routePoints, tickets: ticketPts, done: done, totalTickets: p.tickets.length,
+               longest: longest[i], bonus: bonus,
+               total: p.routePoints + ticketPts + bonus };
+    });
+    var best = Math.max.apply(null, G.scores.map(function (s) { return s.total; }));
+    var winners = G.players.filter(function (_, i) { return G.scores[i].total === best; })
+      .map(function (p) { return p.name; });
+    log("🏆 ゲーム終了！ 優勝は " + winners.join("・") + "さん（" + best + "点）");
+  }
+
+  /* ---------- CPU ---------- */
+  function cpuKeepTickets(idx) {
+    var pend = G.pending[idx];
+    if (!pend) return;
+    var sorted = pend.tickets.slice().sort(function (a, b) {
+      return TICKETS[a].points - TICKETS[b].points;
+    });
+    var keep = sorted.slice(0, Math.max(pend.min, pend.min === 2 ? 2 : 1));
+    // 安い目的地がそろっていれば全部キープもあり
+    if (pend.min === 2 && TICKETS[sorted[2]].points <= 7) keep = sorted;
+    keepTickets(idx, keep);
+  }
+  function neededRoutes(idx) {
+    var p = G.players[idx], need = {};
+    p.tickets.forEach(function (id) {
+      var t = TICKETS[id];
+      if (ticketDone(G.owners, idx, t)) return;
+      var sp = shortestPath(t.a, t.b, G.owners, idx);
+      if (sp) sp.routes.forEach(function (rid) {
+        if (G.owners[rid] === undefined) need[rid] = true;
+      });
+    });
+    return need;
+  }
+  function cpuTakeTurn(idx) {
+    var p = G.players[idx];
+    if (G.pending[idx]) { cpuKeepTickets(idx); return; }
+    if (G.phase !== "play" || G.turn !== idx) return;
+    var need = neededRoutes(idx);
+    var claimable = ROUTES.filter(function (r) {
+      return G.owners[r.id] === undefined && p.trains >= r.len && canPay(p.hand, r);
+    });
+    var neededClaimable = claimable.filter(function (r) { return need[r.id]; })
+      .sort(function (a, b) { return b.len - a.len; });
+    if (neededClaimable.length) {
+      applyAction(idx, { type: "claim", routeId: neededClaimable[0].id });
+      return;
+    }
+    var allDone = p.tickets.every(function (id) { return ticketDone(G.owners, idx, TICKETS[id]); });
+    if (allDone && p.trains > 12 && G.ticketDeck.length && Math.random() < 0.7) {
+      applyAction(idx, { type: "drawTickets" });
+      if (G.pending[idx]) cpuKeepTickets(idx);
+      return;
+    }
+    if ((handCount(p.hand) >= 9 || p.trains <= 6) && claimable.length) {
+      var bestRoute = claimable.sort(function (a, b) {
+        return ROUTE_POINTS[b.len] - ROUTE_POINTS[a.len];
+      })[0];
+      applyAction(idx, { type: "claim", routeId: bestRoute.id });
+      return;
+    }
+    // カードを引く（2枚）。必要な色を優先
+    var wantColors = {};
+    Object.keys(need).forEach(function (rid) {
+      var r = ROUTES[rid];
+      if (r.color !== "gray") wantColors[r.color] = (wantColors[r.color] || 0) + r.len;
+    });
+    var guard = 0;
+    while (G.phase === "play" && G.turn === idx && G.drawsLeft > 0 && guard++ < 4) {
+      var faceIdx = -1, faceScore = -1;
+      G.faceup.forEach(function (c, i) {
+        if (c === "wild" && G.drawsLeft < 2) return;
+        var score = c === "wild" ? 5 : (wantColors[c] || 0);
+        if (score > faceScore) { faceScore = score; faceIdx = i; }
+      });
+      var acted = false;
+      if (faceIdx >= 0 && faceScore >= 3) acted = applyAction(idx, { type: "drawFaceup", index: faceIdx });
+      if (!acted) acted = applyAction(idx, { type: "drawDeck" });
+      if (!acted) break;
+    }
+    if (G.phase === "play" && G.turn === idx) {
+      // 引けなかった場合の保険
+      if (claimable.length) applyAction(idx, { type: "claim", routeId: claimable[0].id });
+      else if (G.ticketDeck.length) {
+        applyAction(idx, { type: "drawTickets" });
+        if (G.pending[idx]) cpuKeepTickets(idx);
+      } else applyAction(idx, { type: "pass" });
+    }
+  }
+
+  /* ---------- 画面・通信 ---------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+  function makeCode() {
+    var s = "";
+    for (var i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return s;
+  }
+  function baseUrl() {
+    try {
+      if (window.self !== window.top) return CANONICAL_URL;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return CANONICAL_URL;
+      if (/\.invalid$/.test(location.hostname)) return CANONICAL_URL;
+    } catch (e) { return CANONICAL_URL; }
+    return location.origin + location.pathname;
+  }
+
+  var mode = null; // "host" | "guest"
+  var solo = false;
+  var hostPeer = null, guestPeer = null, guestConn = null;
+  var lobbyGuests = [];       // {name, conn}
+  var playerConns = {};       // playerIdx -> conn
+  var spectatorConns = [];
+  var myIdx = -1;
+  var guestState = null;
+  var selectedTickets = {};
+  var cpuTimer = null;
+  var params = new URLSearchParams(location.search);
+  var myName = (params.get("name") || "").trim();
+  try { if (!myName) myName = localStorage.getItem("railway-name") || ""; } catch (e) {}
+
+  function publicState(forIdx) {
+    var me = null;
+    if (forIdx >= 0 && G.players[forIdx]) {
+      var p = G.players[forIdx];
+      me = {
+        idx: forIdx, hand: p.hand,
+        tickets: p.tickets.map(function (id) {
+          var t = TICKETS[id];
+          return { id: id, a: t.a, b: t.b, points: t.points, done: ticketDone(G.owners, forIdx, t) };
+        }),
+        pending: G.pending[forIdx] ? {
+          min: G.pending[forIdx].min,
+          tickets: G.pending[forIdx].tickets.map(function (id) {
+            var t = TICKETS[id];
+            return { id: id, a: t.a, b: t.b, points: t.points };
+          })
+        } : null,
+        needed: Object.keys(neededRoutes(forIdx)).map(Number)
+      };
+    }
+    return {
+      phase: G.phase, turn: G.turn, drawsLeft: G.drawsLeft, faceup: G.faceup,
+      deckCount: G.deck.length, ticketDeckCount: G.ticketDeck.length,
+      owners: G.owners, log: G.log.slice(-10), finalLeft: G.finalLeft,
+      pendingIdxs: Object.keys(G.pending).map(Number),
+      players: G.players.map(function (p) {
+        return { name: p.name, color: p.color, isCPU: p.isCPU, trains: p.trains,
+                 routePoints: p.routePoints, handCount: handCount(p.hand),
+                 ticketCount: p.tickets.length, connected: p.connected };
+      }),
+      scores: G.scores, me: me
+    };
+  }
+
+  function boardSvg(S, interactive) {
+    var myTurn = S.me && S.phase === "play" && S.turn === S.me.idx && !S.me.pending;
+    var claimable = {};
+    if (myTurn && S.drawsLeft === 2) {
+      ROUTES.forEach(function (r) {
+        if (S.owners[r.id] === undefined && S.players[S.me.idx].trains >= r.len &&
+            canPay(S.me.hand, r)) claimable[r.id] = true;
+      });
+    }
+    var out = ['<svg viewBox="0 0 1000 660" role="img" aria-label="日本鉄道マップ">'];
+    ROUTES.forEach(function (r) {
+      var a = CITIES[r.a], b = CITIES[r.b];
+      var owner = S.owners[r.id];
+      if (claimable[r.id]) {
+        out.push('<line x1="' + a[1] + '" y1="' + a[2] + '" x2="' + b[1] + '" y2="' + b[2] +
+          '" stroke="#ffd43b" stroke-width="17" stroke-linecap="round" opacity="0.45"/>');
+      }
+      var baseColor = r.disp === "orange" ? "#fd7e14" : COLOR_HEX[r.color];
+      out.push('<line x1="' + a[1] + '" y1="' + a[2] + '" x2="' + b[1] + '" y2="' + b[2] +
+        '" stroke="' + baseColor + '" stroke-width="11" stroke-linecap="round" opacity="' +
+        (owner !== undefined ? "0.35" : "0.95") + '"/>');
+      // マスの区切り
+      for (var i = 1; i < r.len; i++) {
+        var x = a[1] + (b[1] - a[1]) * i / r.len;
+        var y = a[2] + (b[2] - a[2]) * i / r.len;
+        out.push('<circle cx="' + x + '" cy="' + y + '" r="3" fill="#0a2436"/>');
+      }
+      if (owner !== undefined) {
+        out.push('<line x1="' + a[1] + '" y1="' + a[2] + '" x2="' + b[1] + '" y2="' + b[2] +
+          '" stroke="' + S.players[owner].color + '" stroke-width="6" stroke-linecap="round"/>');
+        for (var j = 0; j < r.len; j++) {
+          var tx = a[1] + (b[1] - a[1]) * (j + 0.5) / r.len;
+          var ty = a[2] + (b[2] - a[2]) * (j + 0.5) / r.len;
+          out.push('<circle cx="' + tx + '" cy="' + ty + '" r="5.5" fill="' + S.players[owner].color +
+            '" stroke="#fff" stroke-width="1.6"/>');
+        }
+      }
+      if (interactive && claimable[r.id]) {
+        out.push('<line x1="' + a[1] + '" y1="' + a[2] + '" x2="' + b[1] + '" y2="' + b[2] +
+          '" stroke="transparent" stroke-width="30" stroke-linecap="round" style="cursor:pointer" ' +
+          'data-act="claim" data-route="' + r.id + '"><title>' + esc(routeName(r)) + "</title></line>");
+      }
+    });
+    Object.keys(CITIES).forEach(function (id) {
+      var c = CITIES[id];
+      out.push('<circle cx="' + c[1] + '" cy="' + c[2] + '" r="10" fill="#fffdf4" stroke="#21332b" stroke-width="2.5"/>');
+      out.push('<text x="' + c[1] + '" y="' + (c[2] - 15) + '" text-anchor="middle" font-size="17" ' +
+        'font-weight="900" fill="#f7f2e3" stroke="#0a2436" stroke-width="3.5" paint-order="stroke">' +
+        esc(c[0]) + "</text>");
+    });
+    out.push("</svg>");
+    return out.join("");
+  }
+
+  function ticketHtml(t, selectable) {
+    var cls = "ticket" + (t.done ? " done" : "") + (selectable && selectedTickets[t.id] ? " done" : "");
+    var inner = (t.done ? "✅ " : selectable && selectedTickets[t.id] ? "☑️ " : "🎫 ") +
+      esc(cityName(t.a)) + " 〜 " + esc(cityName(t.b)) +
+      '<span class="pts">' + t.points + "点</span>";
+    if (selectable) {
+      return '<button type="button" class="' + cls + '" style="width:100%;text-align:left;box-shadow:none;color:#21332b" ' +
+        'data-act="ticketToggle" data-ticket="' + t.id + '">' + inner + "</button>";
+    }
+    return '<div class="' + cls + '">' + inner + "</div>";
+  }
+
+  function renderSide(prefix, S) {
+    var banner = $(prefix + "Banner"), playersEl = $(prefix + "Players"),
+        faceEl = $(prefix + "Faceup"), myEl = $(prefix + "MyPanel"), logEl = $(prefix + "Log");
+    if (!banner) return;
+    var myTurn = S.me && S.phase === "play" && S.turn === S.me.idx;
+    var bannerText, mine = false;
+    if (S.phase === "ticket") {
+      bannerText = S.me && S.me.pending
+        ? "🎫 目的地カードを" + S.me.pending.min + "枚以上選んでください"
+        : "みんなが目的地カードを選んでいます…";
+      mine = !!(S.me && S.me.pending);
+    } else if (S.phase === "finished") {
+      var best = Math.max.apply(null, S.scores.map(function (s) { return s.total; }));
+      var winners = S.players.filter(function (_, i) { return S.scores[i].total === best; })
+        .map(function (p) { return p.name; });
+      bannerText = "🏆 優勝は " + winners.join("・") + "さん（" + best + "点）";
+      mine = true;
+    } else if (myTurn && S.me.pending) {
+      bannerText = "🎫 目的地カードを" + S.me.pending.min + "枚以上選んでください";
+      mine = true;
+    } else if (myTurn) {
+      bannerText = S.drawsLeft < 2
+        ? "あなたの番：あと" + S.drawsLeft + "枚カードを引けます"
+        : "あなたの番：カードを引く／路線を建設／目的地カード";
+      mine = true;
+    } else {
+      bannerText = S.players[S.turn].name + "さんの番です" +
+        (S.finalLeft !== null ? "（最後の1巡・残り" + (S.finalLeft + 1) + "手）" : "");
+    }
+    banner.innerHTML = '<div class="banner' + (mine ? " mine" : "") + '">' + esc(bannerText) + "</div>";
+
+    playersEl.innerHTML = S.players.map(function (p, i) {
+      return '<div class="prow' + (S.phase === "play" && S.turn === i ? " turn" : "") + '">' +
+        '<span class="dot" style="background:' + p.color + '"></span>' + esc(p.name) +
+        (p.isCPU ? " 🤖" : p.connected ? "" : " （切断中）") +
+        (S.me && S.me.idx === i ? "（あなた）" : "") +
+        '<span class="meta">🚃残り' + p.trains + "・" + p.routePoints + "点<br>手札" +
+        p.handCount + "枚・目的地" + p.ticketCount + "枚</span></div>";
+    }).join("");
+
+    var canDraw = myTurn && !S.me.pending;
+    faceEl.innerHTML = '<div class="faceup">' +
+      S.faceup.map(function (c, i) {
+        var dis = !canDraw || (c === "wild" && S.drawsLeft < 2);
+        return '<button type="button" class="fcard" style="background:' +
+          (c === "wild" ? "linear-gradient(135deg,#e03131,#f08c00,#2f9e44,#1971c2,#7048e8)" : COLOR_HEX[c]) +
+          '" data-act="faceup" data-index="' + i + '"' + (dis ? " disabled" : "") + ">" +
+          COLOR_JA[c] + "</button>";
+      }).join("") +
+      '<button type="button" class="fcard deck" data-act="deck"' + (canDraw ? "" : " disabled") +
+      ">山札<br>" + S.deckCount + "枚</button></div>" +
+      (canDraw ? '<p class="small">場のカードか山札をタップして引く（虹カードは2枚分）。建設する場合は下のリストか地図の光る路線をタップ。</p>' : "");
+
+    if (!S.me) {
+      myEl.innerHTML = '<p class="small">観戦中です。盤面はPC画面で見てください。</p>';
+    } else {
+      var html = "<h3>あなたの手札</h3><div class=\"hand\">" +
+        CARD_COLORS.concat(["wild"]).map(function (c) {
+          return '<span class="chip' + (S.me.hand[c] ? "" : " zero") + '" style="background:' +
+            (c === "wild" ? "linear-gradient(90deg,#e03131,#f08c00,#2f9e44,#1971c2)" : COLOR_HEX[c]) +
+            '">' + COLOR_JA[c] + " " + S.me.hand[c] + "</span>";
+        }).join("") + "</div>";
+      if (S.me.pending) {
+        html += "<h3>目的地カードを選ぶ（" + S.me.pending.min + "枚以上）</h3>" +
+          S.me.pending.tickets.map(function (t) { return ticketHtml(t, true); }).join("") +
+          '<button type="button" class="sub" style="width:100%;margin-top:8px" data-act="keepTickets">これで決定</button>' +
+          '<p class="small">つなげられれば加点、つなげられなければ減点です。</p>';
+      }
+      html += "<h3>あなたの目的地</h3>" +
+        (S.me.tickets.length
+          ? S.me.tickets.map(function (t) { return ticketHtml(t, false); }).join("")
+          : '<p class="small">まだありません</p>');
+      if (myTurn && !S.me.pending && S.drawsLeft === 2) {
+        var claimable = ROUTES.filter(function (r) {
+          return S.owners[r.id] === undefined && S.players[S.me.idx].trains >= r.len &&
+                 canPay(S.me.hand, r);
+        }).sort(function (a, b) {
+          var sa = (S.me.needed.indexOf(a.id) >= 0 ? 100 : 0) + a.len;
+          var sb = (S.me.needed.indexOf(b.id) >= 0 ? 100 : 0) + b.len;
+          return sb - sa;
+        });
+        html += "<h3>建設できる路線</h3>";
+        if (claimable.length) {
+          html += '<div class="claim-list">' + claimable.slice(0, 14).map(function (r) {
+            return '<button type="button" class="claim-btn" data-act="claim" data-route="' + r.id + '">' +
+              '<span class="sw" style="background:' + (r.disp === "orange" ? "#fd7e14" : COLOR_HEX[r.color]) + '"></span>' +
+              esc(routeName(r)) + "（" + r.len + "マス・" + COLOR_JA[r.color] + "）" +
+              (S.me.needed.indexOf(r.id) >= 0 ? '<span class="star">★目的地に近い</span>' : "") +
+              '<span style="margin-left:auto;font-weight:900">+' + ROUTE_POINTS[r.len] + "点</span></button>";
+          }).join("") + "</div>";
+        } else {
+          html += '<p class="small">今は建設できる路線がありません。カードを集めましょう。</p>';
+        }
+        html += '<button type="button" class="ghost" style="width:100%" data-act="drawTickets"' +
+          (S.ticketDeckCount ? "" : " disabled") + ">🎫 目的地カードを引く（残り" + S.ticketDeckCount + "枚）</button>";
+        if (!claimable.length && !S.deckCount && !S.faceup.length && !S.ticketDeckCount) {
+          html += '<button type="button" class="ghost" style="width:100%;margin-top:8px" data-act="pass">パスする</button>';
+        }
+      }
+      if (S.phase === "finished" && S.scores) {
+        html += "<h3>最終結果</h3><table class=\"result-table\"><tr><th>プレイヤー</th><th>路線</th><th>目的地</th><th>最長</th><th>合計</th></tr>" +
+          S.players.map(function (p, i) {
+            var s = S.scores[i];
+            return "<tr><td>" + esc(p.name) + "</td><td>" + s.route + "</td><td>" +
+              (s.tickets >= 0 ? "+" : "") + s.tickets + "（" + s.done + "/" + s.totalTickets + "）</td><td>" +
+              s.longest + "マス" + (s.bonus ? " +" + s.bonus : "") + "</td><td>" + s.total + "</td></tr>";
+          }).join("") + "</table>";
+      }
+      myEl.innerHTML = html;
+    }
+    logEl.innerHTML = S.log.map(esc).join("<br>");
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function renderHost() {
+    if (!G) return;
+    var S = publicState(myIdx);
+    $("board").innerHTML = boardSvg(S, true);
+    renderSide("host", S);
+  }
+  function renderGuest() {
+    if (!guestState) return;
+    $("guestMap").innerHTML = boardSvg(guestState, true);
+    renderSide("guest", guestState);
+  }
+  function broadcast() {
+    if (!G) return;
+    Object.keys(playerConns).forEach(function (idx) {
+      var conn = playerConns[idx];
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(Number(idx)) }); } catch (e) {}
+      }
+    });
+    spectatorConns.forEach(function (conn) {
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+      }
+    });
+  }
+  function saveGame() {
+    try {
+      if (G && G.phase !== "finished") localStorage.setItem("railway-save", JSON.stringify(G));
+      else localStorage.removeItem("railway-save");
+    } catch (e) {}
+  }
+  function afterAction() {
+    saveGame();
+    broadcast();
+    renderHost();
+    scheduleCpu();
+  }
+  function scheduleCpu() {
+    clearTimeout(cpuTimer);
+    if (!G || G.phase !== "play") return;
+    var cur = G.players[G.turn];
+    if (cur && cur.isCPU) {
+      cpuTimer = setTimeout(function () {
+        cpuTakeTurn(G.turn);
+        afterAction();
+      }, 1000);
+    }
+  }
+  function doAction(act) {
+    if (mode === "host") {
+      if (myIdx < 0) { toast("ホストは表示専用です"); return; }
+      if (applyAction(myIdx, act)) { selectedTickets = {}; afterAction(); }
+      else toast("その操作はできません");
+    } else if (guestConn && guestConn.open) {
+      guestConn.send({ type: "action", action: act });
+      selectedTickets = {};
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest ? ev.target.closest("[data-act]") : null;
+    if (!t || t.disabled) return;
+    var act = t.getAttribute("data-act");
+    if (act === "ticketToggle") {
+      var id = Number(t.getAttribute("data-ticket"));
+      if (selectedTickets[id]) delete selectedTickets[id];
+      else selectedTickets[id] = true;
+      if (mode === "host") renderHost(); else renderGuest();
+      return;
+    }
+    if (act === "keepTickets") {
+      doAction({ type: "keepTickets", ids: Object.keys(selectedTickets).map(Number) });
+    } else if (act === "faceup") {
+      doAction({ type: "drawFaceup", index: Number(t.getAttribute("data-index")) });
+    } else if (act === "deck") {
+      doAction({ type: "drawDeck" });
+    } else if (act === "claim") {
+      doAction({ type: "claim", routeId: Number(t.getAttribute("data-route")) });
+    } else if (act === "drawTickets") {
+      doAction({ type: "drawTickets" });
+    } else if (act === "pass") {
+      doAction({ type: "pass" });
+    }
+  });
+
+  /* ---------- ホスト ---------- */
+  function show(id) {
+    ["lobbyView", "hostView", "guestView"].forEach(function (v) {
+      $(v).classList.toggle("hidden", v !== id);
+    });
+  }
+  function renderLobbyGuests() {
+    var names = [];
+    if ($("hostPlay").checked) names.push((myName || "ホスト") + "（ホスト）");
+    lobbyGuests.forEach(function (g) { names.push(g.name); });
+    $("playerCount").textContent = "（" + names.length + "人）";
+    $("playerList").innerHTML = names.length
+      ? names.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("")
+      : "<li>まだ参加者がいません</li>";
+  }
+  function startHost(isSolo) {
+    mode = "host";
+    solo = !!isSolo;
+    show("hostView");
+    myName = ($("soloName").value || myName || "ホスト").trim().slice(0, 10) || "ホスト";
+    try { localStorage.setItem("railway-name", myName); } catch (e) {}
+    if (solo) {
+      $("inviteBox").classList.add("hidden");
+      $("hostSetup").classList.add("hidden");
+      $("hostGame").classList.remove("hidden");
+      myIdx = 0;
+      var defs = [{ name: myName, isHost: true }];
+      CPU_NAMES.forEach(function (n) { defs.push({ name: n, isCPU: true }); });
+      newGame(defs);
+      $("connState").textContent = "CPU対戦中です";
+      afterAction();
+      return;
+    }
+    var code = makeCode();
+    $("roomCodeText").textContent = code;
+    var url = baseUrl() + "?r=" + code;
+    $("qrBox").innerHTML = "";
+    if (typeof window.QRCode !== "undefined") {
+      new window.QRCode($("qrBox"), { text: url, width: 200, height: 200, correctLevel: window.QRCode.CorrectLevel.M });
+    } else {
+      $("qrBox").textContent = url;
+    }
+    $("copyBtn").onclick = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("参加リンクをコピーしました"); });
+      else toast(url);
+    };
+    try {
+      if (localStorage.getItem("railway-save")) $("resumeBtn").classList.remove("hidden");
+    } catch (e) {}
+    renderLobbyGuests();
+    if (typeof window.Peer === "undefined") {
+      $("connState").textContent = "PeerJSを読み込めませんでした";
+      return;
+    }
+    hostPeer = new Peer(PEER_PREFIX + code);
+    hostPeer.on("open", function () {
+      $("connState").textContent = "参加を受け付けています。ホストのタブは開いたままにしてください。";
+    });
+    hostPeer.on("connection", function (conn) { setupGuestConn(conn); });
+    hostPeer.on("error", function (err) {
+      if (err && err.type === "unavailable-id") { toast("部屋コードが重なったため作り直します"); startHost(false); }
+    });
+    hostPeer.on("disconnected", function () { try { hostPeer.reconnect(); } catch (e) {} });
+  }
+  function setupGuestConn(conn) {
+    conn.on("data", function (msg) {
+      if (!msg) return;
+      if (msg.type === "hello") {
+        var name = String(msg.name || "ゲスト").trim().slice(0, 10) || "ゲスト";
+        if (G && G.phase !== "finished") {
+          // 切断していた席に名前で復帰
+          var seat = -1;
+          G.players.forEach(function (p, i) {
+            if (!p.isCPU && !p.isHost && p.name === name && !p.connected) seat = i;
+          });
+          if (seat >= 0) {
+            playerConns[seat] = conn;
+            G.players[seat].connected = true;
+            conn.__playerIdx = seat;
+            log(name + "さんが再接続しました");
+            broadcast();
+            renderHost();
+          } else {
+            spectatorConns.push(conn);
+            conn.__playerIdx = -1;
+            try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+          }
+          return;
+        }
+        if (!lobbyGuests.some(function (g) { return g.conn === conn; })) {
+          lobbyGuests.push({ name: name, conn: conn });
+          toast(name + "さんが参加しました");
+          renderLobbyGuests();
+        }
+        try {
+          conn.send({ type: "lobby", players: lobbyGuests.map(function (g) { return g.name; }) });
+        } catch (e) {}
+      } else if (msg.type === "action") {
+        var idx = conn.__playerIdx;
+        if (typeof idx === "number" && idx >= 0 && applyAction(idx, msg.action || {})) {
+          afterAction();
+        }
+      }
+    });
+    conn.on("close", function () { guestLeft(conn); });
+    conn.on("error", function () { guestLeft(conn); });
+  }
+  function guestLeft(conn) {
+    lobbyGuests = lobbyGuests.filter(function (g) { return g.conn !== conn; });
+    spectatorConns = spectatorConns.filter(function (c) { return c !== conn; });
+    var idx = conn.__playerIdx;
+    if (G && typeof idx === "number" && idx >= 0 && playerConns[idx] === conn) {
+      delete playerConns[idx];
+      G.players[idx].connected = false;
+      log(G.players[idx].name + "さんの接続が切れました（同じ名前で再参加すると復帰できます）");
+      broadcast();
+      renderHost();
+    }
+    renderLobbyGuests();
+  }
+  function startGameFromLobby() {
+    var defs = [];
+    if ($("hostPlay").checked) defs.push({ name: myName || "ホスト", isHost: true });
+    lobbyGuests.slice(0, 4 - defs.length).forEach(function (g) { defs.push({ name: g.name }); });
+    if ($("cpuFill").checked) {
+      var cpu = 0;
+      while (defs.length < 4) defs.push({ name: CPU_NAMES[cpu++], isCPU: true });
+    }
+    if (defs.length < 2) { toast("参加者が足りません。CPU補充をONにするか、誰か参加するまで待ってください"); return; }
+    myIdx = $("hostPlay").checked ? 0 : -1;
+    playerConns = {};
+    spectatorConns = [];
+    var offset = myIdx === 0 ? 1 : 0;
+    lobbyGuests.forEach(function (g, i) {
+      var seat = offset + i;
+      if (seat < defs.length && !defs[seat].isCPU) {
+        playerConns[seat] = g.conn;
+        g.conn.__playerIdx = seat;
+      } else {
+        spectatorConns.push(g.conn);
+        g.conn.__playerIdx = -1;
+      }
+    });
+    $("hostSetup").classList.add("hidden");
+    $("hostGame").classList.remove("hidden");
+    newGame(defs);
+    afterAction();
+  }
+  function resumeGame() {
+    try {
+      var saved = localStorage.getItem("railway-save");
+      if (!saved) return;
+      G = JSON.parse(saved);
+    } catch (e) { toast("保存データを読めませんでした"); return; }
+    myIdx = -1;
+    G.players.forEach(function (p, i) {
+      if (p.isHost) { myIdx = i; p.connected = true; }
+      else if (!p.isCPU) p.connected = false;
+    });
+    playerConns = {};
+    spectatorConns = [];
+    $("hostSetup").classList.add("hidden");
+    $("hostGame").classList.remove("hidden");
+    log("前回の続きから再開しました。参加者は同じ名前で再参加してください");
+    afterAction();
+    toast("前回の続きから再開しました");
+  }
+
+  /* ---------- ゲスト ---------- */
+  var guest = { code: "", peer: null, helloTimer: null };
+  function openGuest(code) {
+    mode = "guest";
+    guest.code = code;
+    show("guestView");
+    $("guestCode").textContent = code;
+    if (myName) $("nameInput").value = myName;
+    $("connectBtn").onclick = connectGuest;
+  }
+  function connectGuest() {
+    myName = ($("nameInput").value || "ゲスト").trim().slice(0, 10) || "ゲスト";
+    try { localStorage.setItem("railway-name", myName); } catch (e) {}
+    if (typeof window.Peer === "undefined") { toast("PeerJSを読み込めませんでした"); return; }
+    $("connectBtn").disabled = true;
+    $("connectBtn").textContent = "接続しています…";
+    if (guest.peer) { try { guest.peer.destroy(); } catch (e) {} }
+    guest.peer = new Peer();
+    guest.peer.on("open", function () {
+      guestConn = guest.peer.connect(PEER_PREFIX + guest.code, { serialization: "json" });
+      guestConn.on("open", function () {
+        var sendHello = function () {
+          if (guestConn && guestConn.open) {
+            try { guestConn.send({ type: "hello", name: myName }); } catch (e) {}
+          }
+        };
+        sendHello();
+        clearInterval(guest.helloTimer);
+        guest.helloTimer = setInterval(sendHello, 2000);
+      });
+      guestConn.on("data", function (msg) {
+        if (!msg) return;
+        clearInterval(guest.helloTimer);
+        $("guestSetup").classList.add("hidden");
+        $("guestPlay").classList.remove("hidden");
+        if (msg.type === "lobby") {
+          $("guestBanner").innerHTML = '<div class="banner">参加しました。ホストのスタートを待っています…</div>';
+          $("guestPlayers").innerHTML = msg.players.map(function (n) {
+            return '<div class="prow">' + esc(n) + "</div>";
+          }).join("");
+        } else if (msg.type === "state") {
+          guestState = msg.state;
+          renderGuest();
+        }
+      });
+      guestConn.on("close", function () {
+        toast("ホストとの接続が切れました");
+        $("connectBtn").disabled = false;
+        $("connectBtn").textContent = "再接続する";
+        $("guestSetup").classList.remove("hidden");
+      });
+      guestConn.on("error", function () { toast("接続エラーが起きました"); });
+    });
+    guest.peer.on("error", function (err) {
+      clearInterval(guest.helloTimer);
+      if (err && err.type === "peer-unavailable") toast("ホストが見つかりません。部屋コードを確認してね");
+      else toast("接続エラー：" + (err && err.type ? err.type : err));
+      $("connectBtn").disabled = false;
+      $("connectBtn").textContent = "ホストに接続する";
+    });
+    guest.peer.on("disconnected", function () { try { guest.peer.reconnect(); } catch (e) {} });
+  }
+
+  /* ---------- 入口 ---------- */
+  $("hostBtn").onclick = function () { startHost(false); };
+  $("soloBtn").onclick = function () { startHost(true); };
+  $("startBtn").onclick = startGameFromLobby;
+  $("resumeBtn").onclick = resumeGame;
+  $("hostPlay").onchange = renderLobbyGuests;
+  $("joinBtn").onclick = function () {
+    var code = $("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { toast("部屋コードは6文字です"); return; }
+    openGuest(code);
+  };
+  $("portalFsBtn").onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(function () {});
+  };
+  if (myName) { $("soloName").value = myName; $("nameInput").value = myName; }
+  var joinRoom = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (joinRoom.length === 6) openGuest(joinRoom);
+
+  window.__railTest = {
+    newGame: newGame, cpuTakeTurn: cpuTakeTurn, applyAction: applyAction,
+    ROUTES: ROUTES, CITIES: CITIES, TICKETS: TICKETS,
+    longestRoute: longestRoute, ticketDone: ticketDone, publicState: publicState,
+    get G() { return G; }
+  };
+})();
+</script>
+</body>
+</html>
