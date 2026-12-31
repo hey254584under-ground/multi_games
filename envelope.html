@@ -1,0 +1,1303 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>封筒の中の犯人 | みんなの遊び場</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="room-bridge.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100dvh;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    background:radial-gradient(1000px 560px at 50% -10%,#4a2c3a 0%,#2e1a24 55%,#1a0f16 100%);color:#f7f0e1}
+  header{padding:16px 20px 4px;text-align:center}
+  h1{font-size:clamp(26px,5vw,40px);margin:0;letter-spacing:.05em}
+  .lead{opacity:.9;margin:6px 0 0;line-height:1.7;font-size:14px}
+  main{max-width:1280px;margin:0 auto;padding:14px}
+  .card{background:#fffdf4;color:#2b2118;border-radius:18px;padding:20px;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+  .hidden{display:none!important}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;min-height:48px;cursor:pointer;
+    background:linear-gradient(135deg,#d8a93c,#b23a48);color:#fff;box-shadow:0 4px 0 #7c2733;transition:transform .1s}
+  button:active{transform:translateY(2px);box-shadow:none}
+  button.sub{background:#5b4a8a;box-shadow:0 4px 0 #3d3160}
+  button.ghost{background:#e8e0cc;color:#2b2118;box-shadow:0 4px 0 #c9bc98}
+  button.danger{background:#8a2432;box-shadow:0 4px 0 #5c1620}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  input{font:inherit;font-size:16px;padding:11px 14px;min-height:48px;border:2px solid #d8cdb2;border-radius:12px;background:#fff;color:#2b2118}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:980px;margin:24px auto}
+  .choice{text-align:center}
+  .choice .icon{font-size:44px}
+  .choice p{color:rgba(43,33,24,.78);line-height:1.7;font-size:14px}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+  .small{font-size:13px;color:rgba(43,33,24,.78);line-height:1.7}
+  #hostView{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start}
+  #hostSide{max-height:calc(100dvh - 130px);overflow-y:auto;overscroll-behavior:contain}
+  #boardWrap{background:linear-gradient(160deg,#3a2432,#241420);border-radius:18px;padding:14px;
+    box-shadow:0 14px 34px rgba(0,0,0,.4)}
+  .roomCode{font-size:34px;font-weight:900;letter-spacing:.3em;text-align:center;margin:4px 0}
+  #qrBox{display:grid;place-items:center;margin:8px auto}
+  #playerList{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+  #playerList li{background:#f6efdc;border-radius:12px;padding:8px 12px;font-weight:800}
+  .check{display:flex;gap:8px;align-items:center;font-weight:700;margin:10px 0;font-size:14px;line-height:1.6}
+  .check input{width:22px;height:22px;flex:none}
+  .prow{display:flex;align-items:center;gap:8px;background:#f6efdc;border-radius:12px;padding:8px 12px;margin:6px 0;font-weight:800}
+  .prow.turn{outline:3px solid #d8a93c}
+  .prow .dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.2)}
+  .prow .meta{margin-left:auto;font-size:12px;color:rgba(43,33,24,.72);font-weight:700;text-align:right}
+  .prow button{min-height:44px;padding:8px 14px;font-size:13px}
+  .banner{background:#2b2118;color:#f7f0e1;border-radius:14px;padding:12px 16px;font-weight:900;text-align:center;margin:10px 0;line-height:1.6}
+  .banner.mine{background:linear-gradient(135deg,#d8a93c,#b23a48)}
+  .banner.final{background:#8a2432}
+  .log{font-size:12.5px;color:rgba(43,33,24,.82);line-height:1.8;max-height:170px;overflow-y:auto}
+  h3{margin:16px 0 6px;font-size:16px}
+  #guestView{max-width:560px;margin:0 auto}
+  #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-16px);z-index:80;background:#2b2118;color:#f7f0e1;
+    font-weight:800;border-radius:999px;padding:12px 22px;box-shadow:0 14px 34px rgba(0,0,0,.45);
+    opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .portal-menu{position:fixed;top:10px;left:10px;z-index:60}
+  .portal-menu>summary{list-style:none;cursor:pointer;width:44px;height:44px;border-radius:50%;
+    background:rgba(43,33,24,.88);display:grid;place-items:center}
+  .portal-menu>summary::-webkit-details-marker{display:none}
+  .portal-panel{position:absolute;top:52px;left:0;background:#fffdf4;color:#2b2118;border-radius:16px;
+    padding:14px;width:230px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+  .portal-panel b{display:block}
+  .portal-panel span{font-size:12px;color:rgba(43,33,24,.7)}
+  .portal-item{display:block;width:100%;text-align:left;margin-top:8px;background:#f0e8d4;color:#2b2118;
+    box-shadow:none;text-decoration:none;font-weight:900;border-radius:999px;padding:12px 16px;min-height:48px}
+  /* 盤面 */
+  .clockbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#f7f0e1;font-weight:900;margin-bottom:10px}
+  .clockbar .round{font-size:20px}
+  .clockdots{display:flex;gap:4px;flex-wrap:wrap}
+  .clockdots i{width:14px;height:14px;border-radius:50%;background:rgba(247,240,225,.25);display:block}
+  .clockdots i.done{background:#d8a93c}
+  .clockdots i.now{background:#fff;outline:2px solid #d8a93c}
+  .mansion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .room{background:linear-gradient(160deg,#f6efdc,#e9dcbc);color:#2b2118;border-radius:14px;padding:10px;
+    min-height:118px;border:3px solid transparent;position:relative}
+  .room.guess{border-color:#d8a93c;box-shadow:0 0 0 3px rgba(216,169,60,.45)}
+  .room .rname{font-weight:900;font-size:18px}
+  .room .ricon{font-size:22px}
+  .pawns{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;min-height:26px}
+  .pawn{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:900;font-size:13px;
+    display:grid;place-items:center;border:2px solid rgba(0,0,0,.25)}
+  .suspects-in{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .susp-chip{background:#5b4a8a;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
+  .suspect-strip{margin-top:10px;color:#f7f0e1;font-weight:800;font-size:13px;line-height:2}
+  .suspect-strip .susp-chip{background:rgba(247,240,225,.18);color:#f7f0e1}
+  .board-note{color:#f7f0e1;font-weight:800;margin-top:8px;line-height:1.7}
+  /* 操作パネル */
+  .sel-group{margin:10px 0}
+  .sel-group .glabel{font-weight:900;margin-bottom:6px}
+  .sel-grid{display:flex;flex-wrap:wrap;gap:6px}
+  .sel-btn{background:#fff;color:#2b2118;border:2px solid #d8cdb2;box-shadow:none;border-radius:12px;
+    padding:10px 12px;min-height:48px;font-size:15px}
+  .sel-btn.on{background:#5b4a8a;color:#fff;border-color:#5b4a8a}
+  .hand{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .hcard{background:#2b2118;color:#f7f0e1;border-radius:12px;padding:10px 12px;font-weight:900;min-height:48px;
+    display:inline-flex;align-items:center;gap:6px}
+  button.hcard{box-shadow:0 4px 0 #000}
+  .secret-box{border:2px dashed #b23a48;border-radius:14px;padding:12px;margin:10px 0;background:#fff8ec}
+  .notice{background:#e9f4ec;border:2px solid #37b24d;border-radius:12px;padding:10px 12px;font-weight:800;margin:8px 0;line-height:1.6}
+  details{margin:12px 0}
+  summary{font-weight:900;cursor:pointer;padding:10px 0;min-height:44px}
+  .memo-wrap{max-height:48dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #e3d9c2;border-radius:12px}
+  table.memo{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+  table.memo th,table.memo td{border-bottom:1px solid #eee3cb;padding:2px 4px;text-align:center}
+  table.memo th{background:#f6efdc;position:sticky;top:0;z-index:1}
+  table.memo td.cname{text-align:left;font-weight:800;white-space:nowrap}
+  table.memo tr.ghead td{background:#efe4c8;font-weight:900;text-align:left}
+  .memo-cell{width:100%;min-height:44px;padding:4px 0;border-radius:8px;background:transparent;color:#2b2118;
+    box-shadow:none;font-size:16px}
+  .memo-cell.fact-o{background:#f3d98b;color:#2b2118}
+  .memo-cell.fact-x{background:#e6e0d0;color:rgba(43,33,24,.55)}
+  .memo-cell.manual-o{background:#d9e8ff}
+  .memo-cell.manual-q{background:#ffe3ec}
+  .result-table{width:100%;border-collapse:collapse;font-weight:800}
+  .result-table td,.result-table th{padding:8px 6px;border-bottom:1px solid #e8dfc8;text-align:right}
+  .result-table td:first-child,.result-table th:first-child{text-align:left}
+  .envelope-reveal{background:#2b2118;color:#f7f0e1;border-radius:14px;padding:14px;text-align:center;
+    font-weight:900;font-size:18px;line-height:1.8;margin:10px 0}
+  .rules{line-height:1.9;font-size:14px}
+  .rules li{margin:4px 0}
+  @media(max-width:860px){
+    #hostView{grid-template-columns:minmax(0,1fr)}
+    #hostSide{max-height:none;order:2}
+    header{padding-top:12px}
+    .lead{font-size:13px}
+    .room{min-height:92px;padding:8px}
+    .room .rname{font-size:15px}
+    main{padding:10px}
+    .card{padding:14px}
+  }
+</style>
+</head>
+<body>
+<details class="portal-menu" id="portalMenu">
+  <summary aria-label="メニューを開く"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+  <div class="portal-panel" role="menu">
+    <b>封筒の中の犯人</b><span>みんなの遊び場</span>
+    <a class="portal-item" href="index.html">ロビーに戻る →</a>
+    <button type="button" class="portal-item" id="portalFsBtn">全画面表示 ↗</button>
+  </div>
+</details>
+
+<header>
+  <h1>✉️ 封筒の中の犯人</h1>
+  <p class="lead">洋館の殺人事件。容疑者7人×部屋6つ×凶器6種から、封筒の中の「犯人・場所・凶器」を推理して一斉告発しよう（2〜4人・20〜30分）</p>
+</header>
+<main>
+  <section id="lobbyView" class="choices">
+    <div class="card choice">
+      <div class="icon">🖥️</div><h2>PCでホストになる</h2>
+      <p>この画面が洋館の盤面になります。QRコードをスマホで読み取って参加してもらってください。手札と推理メモは各自のスマホにだけ表示されます。</p>
+      <button id="hostBtn">ホスト画面を開く</button>
+    </div>
+    <div class="card choice">
+      <div class="icon">📱</div><h2>スマホで参加する</h2>
+      <p>ホスト画面のQRコードを読み取るか、部屋コードを入力してください。</p>
+      <div class="row"><input id="joinCode" placeholder="部屋コード" maxlength="6" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
+      <button id="joinBtn" class="sub">参加</button></div>
+    </div>
+    <div class="card choice">
+      <div class="icon">🤖</div><h2>1人でCPU対戦</h2>
+      <p>この端末だけでCPU3人と対戦します。まず試すならこれが早いです。</p>
+      <div class="row"><input id="soloName" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <div class="row" style="margin-top:10px"><button id="soloBtn" class="sub" style="width:100%">CPU対戦スタート</button></div>
+    </div>
+  </section>
+
+  <section id="hostView" class="hidden">
+    <div class="card" id="hostSide">
+      <div id="inviteBox">
+        <div class="small" style="text-align:center">スマホでQRコードを読み取って参加</div>
+        <div id="qrBox"></div>
+        <div class="roomCode" id="roomCodeText">------</div>
+        <div class="row"><button id="copyBtn" class="ghost">参加リンクをコピー</button></div>
+      </div>
+      <div id="hostSetup">
+        <h3>参加者 <span id="playerCount"></span></h3>
+        <ul id="playerList"></ul>
+        <label class="check"><input type="checkbox" id="hostPlay" checked> ホストも参加する（手札・メモは既定で伏せて表示します）</label>
+        <p class="small">席は常に4つで、足りない分はCPUが補充します。5人目からは観戦になります。</p>
+        <div class="row" style="margin-top:12px">
+          <button id="startBtn">ゲームスタート</button>
+        </div>
+        <div id="hostRules"></div>
+      </div>
+      <div id="hostGame" class="hidden">
+        <div id="hostBanner"></div>
+        <div id="hostPlayers"></div>
+        <div id="hostMyPanel"></div>
+        <h3>聞き込みの履歴</h3>
+        <div class="log" id="hostLog"></div>
+        <div id="hostRules2"></div>
+      </div>
+      <p class="small" id="connState">接続を準備しています…</p>
+    </div>
+    <div id="boardWrap"><div id="board"></div></div>
+  </section>
+
+  <section id="guestView" class="card hidden">
+    <h2 id="guestTitle" style="text-align:center;margin-top:0">参加する</h2>
+    <div id="guestSetup">
+      <div class="row"><input id="nameInput" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <p class="small" style="text-align:center">部屋コード：<b id="guestCode"></b></p>
+      <button id="connectBtn" class="sub" style="width:100%">ホストに接続する</button>
+    </div>
+    <div id="guestPlay" class="hidden">
+      <div id="guestBanner"></div>
+      <div id="guestBoard"></div>
+      <div id="guestPlayers"></div>
+      <div id="guestMyPanel"></div>
+      <details>
+        <summary>📜 聞き込みの履歴</summary>
+        <div class="log" id="guestLog" style="max-height:220px"></div>
+      </details>
+      <div id="guestRules"></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+  /* ============ LOGIC START (DOMに触らない純粋ロジック。シミュレーションで検証) ============ */
+  var SUSPECTS = [
+    { name: "執事", icon: "🤵" }, { name: "メイド", icon: "🧺" }, { name: "料理人", icon: "👨‍🍳" },
+    { name: "庭師", icon: "🌿" }, { name: "医師", icon: "🩺" }, { name: "弁護士", icon: "💼" },
+    { name: "令嬢", icon: "👗" }
+  ];
+  var ROOMS = [
+    { name: "書斎", icon: "📚" }, { name: "応接間", icon: "🛋️" }, { name: "寝室", icon: "🛏️" },
+    { name: "食堂", icon: "🍽️" }, { name: "地下室", icon: "🍷" }, { name: "温室", icon: "🌱" }
+  ];
+  var WEAPONS = [
+    { name: "短剣", icon: "🗡️" }, { name: "毒薬", icon: "🧪" }, { name: "燭台", icon: "🕯️" },
+    { name: "ロープ", icon: "🪢" }, { name: "拳銃", icon: "🔫" }, { name: "花瓶", icon: "🏺" }
+  ];
+  var CATS = [
+    SUSPECTS.map(function (_, i) { return i; }),
+    ROOMS.map(function (_, i) { return 7 + i; }),
+    WEAPONS.map(function (_, i) { return 13 + i; })
+  ];
+  var ALL_CARDS = [];
+  CATS.forEach(function (c) { ALL_CARDS = ALL_CARDS.concat(c); });
+  var MAX_ROUNDS = 12;
+  var PLAYER_COLORS = ["#e4572e", "#2e86e4", "#c9920a", "#37b24d"];
+  var CPU_NAMES = ["ゴリラCPU", "チーターCPU", "忍者CPU", "フクロウCPU"];
+
+  function cardInfo(id) {
+    if (id < 7) return SUSPECTS[id];
+    if (id < 13) return ROOMS[id - 7];
+    return WEAPONS[id - 13];
+  }
+  function cardName(id) { return cardInfo(id).name; }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* CPUの知識: owner[card]=持ち主idx|'E'|null, notOwner[card]={idx:true}, cons=[{target,triple}] */
+  function Know(me, hand) {
+    this.me = me;
+    this.owner = {};
+    this.notOwner = {};
+    this.cons = [];
+    var self = this;
+    ALL_CARDS.forEach(function (c) { self.owner[c] = null; self.notOwner[c] = {}; });
+    hand.forEach(function (c) { self.owner[c] = me; });
+    this.propagate();
+  }
+  Know.prototype.setOwner = function (c, o) {
+    if (this.owner[c] === null) { this.owner[c] = o; return true; }
+    return false;
+  };
+  Know.prototype.propagate = function () {
+    var changed = true, guard = 0;
+    while (changed && guard++ < 100) {
+      changed = false;
+      var self = this;
+      ALL_CARDS.forEach(function (c) {
+        var o = self.owner[c];
+        if (o !== null) {
+          for (var p = 0; p < 4; p++) {
+            if (o !== p && !self.notOwner[c][p]) { self.notOwner[c][p] = true; changed = true; }
+          }
+        }
+        if (self.owner[c] === null && Object.keys(self.notOwner[c]).length >= 4) {
+          self.owner[c] = "E"; changed = true;
+        }
+      });
+      for (var p = 0; p < 4; p++) {
+        var known = ALL_CARDS.filter(function (c) { return self.owner[c] === p; });
+        if (known.length >= 4) {
+          ALL_CARDS.forEach(function (c) {
+            if (self.owner[c] !== p && !self.notOwner[c][p]) { self.notOwner[c][p] = true; changed = true; }
+          });
+        }
+        var slots = 4 - known.length;
+        var poss = ALL_CARDS.filter(function (c) { return self.owner[c] === null && !self.notOwner[c][p]; });
+        if (slots > 0 && poss.length === slots) {
+          poss.forEach(function (c) { if (self.setOwner(c, p)) changed = true; });
+        }
+      }
+      CATS.forEach(function (cat) {
+        var env = cat.filter(function (c) { return self.owner[c] === "E"; });
+        var unknown = cat.filter(function (c) { return self.owner[c] === null; });
+        if (env.length === 1) {
+          unknown.forEach(function (c) {
+            var cand = [0, 1, 2, 3].filter(function (pp) { return !self.notOwner[c][pp]; });
+            if (cand.length === 1 && self.setOwner(c, cand[0])) changed = true;
+          });
+        } else if (unknown.length === 1) {
+          if (self.setOwner(unknown[0], "E")) changed = true;
+        }
+      });
+      this.cons.forEach(function (con) {
+        var already = con.triple.some(function (c) { return self.owner[c] === con.target; });
+        var poss = con.triple.filter(function (c) {
+          return self.owner[c] === null && !self.notOwner[c][con.target];
+        });
+        if (!already && poss.length === 1 && self.setOwner(poss[0], con.target)) changed = true;
+      });
+    }
+  };
+  Know.prototype.solved = function () {
+    var self = this;
+    return CATS.every(function (cat) {
+      return cat.filter(function (c) { return self.owner[c] === "E"; }).length === 1;
+    });
+  };
+  Know.prototype.observe = function (asker, target, triple, has, shown) {
+    var self = this;
+    if (!has) {
+      triple.forEach(function (c) { self.notOwner[c][target] = true; });
+    } else {
+      this.cons.push({ target: target, triple: triple.slice() });
+      if (shown !== null && shown !== undefined && this.me === asker) this.owner[shown] = target;
+    }
+    this.propagate();
+  };
+  Know.prototype.bestGuess = function () {
+    var self = this;
+    return CATS.map(function (cat) {
+      var env = cat.filter(function (c) { return self.owner[c] === "E"; });
+      if (env.length === 1) return env[0];
+      var cand = cat.filter(function (c) { return self.owner[c] === null; });
+      if (!cand.length) cand = cat.slice();
+      cand.sort(function (a, b) {
+        return Object.keys(self.notOwner[b]).length - Object.keys(self.notOwner[a]).length;
+      });
+      var top = cand.filter(function (c) {
+        return Object.keys(self.notOwner[c]).length === Object.keys(self.notOwner[cand[0]]).length;
+      });
+      return top[Math.floor(Math.random() * top.length)];
+    });
+  };
+
+  function probTargetHas(know, target, c) {
+    if (know.owner[c] === target) return 1;
+    if (know.owner[c] !== null) return 0;
+    if (know.notOwner[c][target]) return 0;
+    var known = ALL_CARDS.filter(function (x) { return know.owner[x] === target; }).length;
+    var slots = 4 - known;
+    var poss = ALL_CARDS.filter(function (x) {
+      return know.owner[x] === null && !know.notOwner[x][target];
+    }).length;
+    if (!poss) return 0;
+    return Math.min(0.95, slots / poss);
+  }
+  function cpuChooseQuestion(know) {
+    var best = null;
+    for (var target = 0; target < 4; target++) {
+      if (target === know.me) continue;
+      for (var si = 0; si < CATS[0].length; si++)
+      for (var ri = 0; ri < CATS[1].length; ri++)
+      for (var wi = 0; wi < CATS[2].length; wi++) {
+        var triple = [CATS[0][si], CATS[1][ri], CATS[2][wi]];
+        var unknown = triple.filter(function (c) {
+          return know.owner[c] === null && !know.notOwner[c][target];
+        });
+        if (!unknown.length) continue;
+        var pNone = 1;
+        triple.forEach(function (c) { pNone *= (1 - probTargetHas(know, target, c)); });
+        var knownTarget = triple.some(function (c) { return know.owner[c] === target; });
+        var gainHas = knownTarget ? 0.2 : 1.5;
+        var score = pNone * 0.5 * unknown.length + (1 - pNone) * gainHas + Math.random() * 0.01;
+        if (!best || score > best.score) best = { score: score, target: target, triple: triple };
+      }
+    }
+    return best;
+  }
+  function cpuChooseShow(askerKnow, held) {
+    var known = held.filter(function (c) { return askerKnow && askerKnow.owner[c] !== null; });
+    var pool = known.length ? known : held;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  var G = null;
+  var gameSeq = 0;
+  function newGame(defs) {
+    var players = defs.slice(0, 4);
+    var cpu = 0;
+    while (players.length < 4) players.push({ name: CPU_NAMES[cpu++], isCPU: true });
+    var envelope = CATS.map(function (cat) { return cat[Math.floor(Math.random() * cat.length)]; });
+    var rest = shuffle(ALL_CARDS.filter(function (c) { return envelope.indexOf(c) < 0; }));
+    G = {
+      id: ++gameSeq,
+      phase: "play",
+      players: players.map(function (d, i) {
+        return {
+          name: d.name, color: PLAYER_COLORS[i], isCPU: !!d.isCPU, isHost: !!d.isHost,
+          connected: !d.isCPU, hand: rest.slice(i * 4, i * 4 + 4), pos: -1
+        };
+      }),
+      envelope: envelope,
+      turn: Math.floor(Math.random() * 4),
+      totalTurns: 0,
+      declarer: -1,
+      finalRound: false,
+      pending: null,
+      suspectPos: SUSPECTS.map(function () { return -1; }),
+      lastGuess: null,
+      history: [],
+      log: [],
+      accusations: [null, null, null, null],
+      scores: null,
+      winners: null,
+      know: [],
+      memoFacts: [],
+      privateNotice: [null, null, null, null]
+    };
+    G.players.forEach(function (p, i) {
+      G.know.push(new Know(i, p.hand));
+      var facts = { owner: {}, not: {} };
+      p.hand.forEach(function (c) { facts.owner[c] = i; });
+      G.memoFacts.push(facts);
+    });
+    G.log.push("事件発生。館の主人が亡くなりました。封筒の中に犯人・場所・凶器のカードが入っています。");
+    G.log.push(G.players[G.turn].name + "さんから捜査開始です。");
+    return G;
+  }
+  function currentRound() {
+    return Math.min(MAX_ROUNDS, Math.floor(G.totalTurns / 4) + 1);
+  }
+  function observeAll(asker, target, triple, has, shown) {
+    for (var i = 0; i < 4; i++) {
+      G.know[i].observe(asker, target, triple, has, i === asker ? shown : null);
+      if (!has) {
+        triple.forEach(function (c) {
+          var f = G.memoFacts[i];
+          f.not[c] = f.not[c] || {};
+          f.not[c][target] = true;
+        });
+      }
+    }
+    if (has && shown !== null && shown !== undefined) {
+      G.memoFacts[asker].owner[shown] = target;
+    }
+  }
+  function finishAsk(asker, target, triple, has, shown) {
+    G.history.push({ round: currentRound(), asker: asker, target: target, triple: triple.slice(), has: has });
+    observeAll(asker, target, triple, has, shown);
+    var a = G.players[asker], t = G.players[target];
+    G.log.push(a.name + " → " + t.name + "「" + cardName(triple[0]) + "が" + cardName(triple[1]) +
+      "で" + cardName(triple[2]) + "を使ったのでは？」" + (has ? "あった" : "なかった"));
+    if (has) {
+      G.privateNotice[asker] = { card: shown, from: target };
+    }
+    G.pending = null;
+    advanceTurn();
+  }
+  function advanceTurn() {
+    G.totalTurns++;
+    if ((G.finalRound && G.totalTurns % 4 === 0) || G.totalTurns >= MAX_ROUNDS * 4) {
+      G.phase = "accuse";
+      G.log.push(G.finalRound
+        ? "捜査終了。全員で一斉に告発してください。"
+        : MAX_ROUNDS + "巡が終わりました。全員で一斉に告発してください。");
+      cpuAccuseAll();
+      return;
+    }
+    G.turn = (G.turn + 1) % 4;
+  }
+  function validTriple(triple) {
+    return Array.isArray(triple) && triple.length === 3 &&
+      CATS[0].indexOf(triple[0]) >= 0 && CATS[1].indexOf(triple[1]) >= 0 && CATS[2].indexOf(triple[2]) >= 0;
+  }
+  function applyAsk(idx, sel) {
+    if (!G || G.phase !== "play" || G.pending || G.turn !== idx) return false;
+    if (!sel || !validTriple(sel.triple)) return false;
+    var target = sel.target;
+    if (typeof target !== "number" || target < 0 || target > 3 || target === idx) return false;
+    var triple = sel.triple;
+    G.players[idx].pos = triple[1] - 7;
+    G.suspectPos[triple[0]] = triple[1] - 7;
+    G.lastGuess = { asker: idx, target: target, triple: triple.slice() };
+    var held = triple.filter(function (c) { return G.players[target].hand.indexOf(c) >= 0; });
+    if (!held.length) {
+      finishAsk(idx, target, triple, false, null);
+    } else {
+      G.pending = { asker: idx, target: target, triple: triple.slice(), held: held };
+      G.log.push(G.players[idx].name + "さんが" + G.players[target].name + "さんに聞いています…");
+    }
+    return true;
+  }
+  function applyShow(idx, card) {
+    if (!G || !G.pending || G.pending.target !== idx) return false;
+    if (G.pending.held.indexOf(card) < 0) return false;
+    var p = G.pending;
+    finishAsk(p.asker, p.target, p.triple, true, card);
+    return true;
+  }
+  function applyDeclare(idx) {
+    if (!G || G.phase !== "play" || G.pending || G.turn !== idx || G.declarer >= 0) return false;
+    G.declarer = idx;
+    G.finalRound = true;
+    G.log.push(G.players[idx].name + "さんが「解決した」と宣言しました。この巡で捜査終了です。");
+    advanceTurn();
+    return true;
+  }
+  function cpuAccuseAll() {
+    G.players.forEach(function (p, i) {
+      if (p.isCPU && !G.accusations[i]) {
+        G.accusations[i] = G.know[i].bestGuess();
+      }
+    });
+    maybeFinish();
+  }
+  function submitAccusation(idx, triple) {
+    if (!G || G.phase !== "accuse" || !validTriple(triple)) return false;
+    if (G.accusations[idx]) return false;
+    G.accusations[idx] = triple.slice();
+    G.log.push(G.players[idx].name + "さんが告発を提出しました。");
+    maybeFinish();
+    return true;
+  }
+  function maybeFinish() {
+    if (!G || G.phase !== "accuse") return;
+    if (G.accusations.some(function (a) { return !a; })) return;
+    G.phase = "finished";
+    G.scores = G.accusations.map(function (a) {
+      var s = (a[0] === G.envelope[0] ? 2 : 0) + (a[1] === G.envelope[1] ? 1 : 0) +
+        (a[2] === G.envelope[2] ? 1 : 0);
+      if (s === 4) s += 1;
+      return s;
+    });
+    var best = Math.max.apply(null, G.scores);
+    var tops = G.scores.map(function (s, i) { return s === best ? i : -1; })
+      .filter(function (i) { return i >= 0; });
+    if (tops.length > 1 && G.declarer >= 0 && tops.indexOf(G.declarer) >= 0) {
+      G.winners = [G.declarer];
+    } else {
+      G.winners = tops;
+    }
+    G.log.push("封筒を開封。犯人は" + cardName(G.envelope[0]) + "、場所は" + cardName(G.envelope[1]) +
+      "、凶器は" + cardName(G.envelope[2]) + "でした。");
+  }
+  function cpuDecide(idx) {
+    if (G.know[idx].solved() && G.declarer < 0) return { type: "declare" };
+    var q = cpuChooseQuestion(G.know[idx]);
+    if (q) return { type: "ask", target: q.target, triple: q.triple };
+    if (G.declarer < 0) return { type: "declare" };
+    // 最終巡で解明済みでも宣言はできないので、形式的に聞く
+    return { type: "ask", target: (idx + 1) % 4, triple: G.know[idx].bestGuess() };
+  }
+  /* ============ LOGIC END ============ */
+
+  var CANONICAL_URL = "https://hey254584under-ground.github.io/multi_games/envelope.html";
+  var PEER_PREFIX = "envelope-mansion-v1-";
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>\"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+  function makeCode() {
+    var s = "";
+    for (var i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return s;
+  }
+  function baseUrl() {
+    try {
+      if (window.self !== window.top) return CANONICAL_URL;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return CANONICAL_URL;
+      if (/\.invalid$/.test(location.hostname)) return CANONICAL_URL;
+    } catch (e) { return CANONICAL_URL; }
+    return location.origin + location.pathname;
+  }
+  function rulesHtml() {
+    return '<details><summary>📖 遊び方（紙版のルールも）</summary><div class="rules">' +
+      "<p>館の主人が殺されました。犯人（容疑者7人）・場所（6部屋）・凶器（6種）のカード各1枚が封筒に入っています。残り16枚を4枚ずつ配ります。自分の手札にあるカードは「犯人ではない」証拠です。</p>" +
+      "<ul>" +
+      "<li>自分の手番：好きな部屋へ移動し、「○○が△△で□□を使ったのでは？」と推測を宣言して、聞く相手を1人指名します</li>" +
+      "<li>指名された人は、宣言された3枚のどれかを持っていれば1枚だけ質問者にこっそり見せます（複数あれば見せる側が選ぶ）。なければ「ない」と答えます。あった／なかったは全員に分かります</li>" +
+      "<li>自分の手札を推測に混ぜるブラフもできます</li>" +
+      "<li>確信したら、推測の代わりに「解決した」と宣言できます。その巡を最後まで回して捜査終了です。誰も宣言しなければ12巡で終了します</li>" +
+      "<li>最後に全員が同時に犯人・場所・凶器を告発して一斉公開。犯人2点・場所1点・凶器1点・全的中ボーナス1点の5点満点。同点は解決宣言した人の勝ちです</li>" +
+      "<li>推理メモは事実だけ自動記録されます（自分の手札、見せてもらったカード、「ない」と答えた相手への×）。それ以外は自分で○×？を付けましょう</li>" +
+      "</ul>" +
+      "<p><b>紙版でも遊べます。</b>必要なのは盤面（洋館の見取り図）・カード19枚・封筒・コマ・推理メモ用紙・告発シートだけ。ゲームマスターは不要です。答えの3枚を封筒に入れ、残りを配ります。紙版で3人のときは1枚、2人のときは2枚を「公開証拠」として表向きに置くと均等に配れます（デジタル版はCPU補充で常に4席なので公開証拠は不要です）。告発は紙に書いて伏せ、一斉に開いてから封筒と照合します。</p>" +
+      "</div></details>";
+  }
+
+  var mode = null; // "host" | "guest"
+  var solo = false;
+  var hostPeer = null, guestPeer = null, guestConn = null;
+  var lobbyGuests = [];       // {name, conn}
+  var playerConns = {};       // playerIdx -> conn
+  var spectatorConns = [];
+  var myIdx = -1;
+  var guestState = null;
+  var cpuTimer = null;
+  var params = new URLSearchParams(location.search);
+  var myName = (params.get("name") || "").trim();
+  try { if (!myName) myName = localStorage.getItem("envelope-name") || ""; } catch (e) {}
+
+  /* クライアント側の選択・メモ（端末ごと） */
+  var sel = { s: null, r: null, w: null, target: null };
+  var accuseSel = { s: null, r: null, w: null };
+  var declareArmed = false;
+  var secretShown = false;
+  var memoMarks = {};         // "card:player" -> "○"|"×"|"?"
+  var memoGameId = null;
+  try { memoMarks = JSON.parse(localStorage.getItem("envelope-memo") || "{}"); } catch (e) { memoMarks = {}; }
+  function saveMemo() {
+    try { localStorage.setItem("envelope-memo", JSON.stringify(memoMarks)); } catch (e) {}
+  }
+  function syncMemoGame(gameId) {
+    if (memoGameId !== gameId) {
+      if (memoGameId !== null) { memoMarks = {}; saveMemo(); }
+      memoGameId = gameId;
+      sel = { s: null, r: null, w: null, target: null };
+      accuseSel = { s: null, r: null, w: null };
+      declareArmed = false;
+    }
+  }
+
+  function publicState(forIdx) {
+    var me = null;
+    if (forIdx >= 0 && G.players[forIdx]) {
+      var p = G.players[forIdx];
+      me = {
+        idx: forIdx,
+        hand: p.hand.slice(),
+        memoFacts: G.memoFacts[forIdx],
+        notice: G.privateNotice[forIdx],
+        pendingChoice: (G.pending && G.pending.target === forIdx)
+          ? { asker: G.pending.asker, triple: G.pending.triple.slice(), choices: G.pending.held.slice() }
+          : null,
+        accused: !!G.accusations[forIdx]
+      };
+    }
+    return {
+      gameId: G.id,
+      phase: G.phase,
+      round: currentRound(),
+      maxRounds: MAX_ROUNDS,
+      turn: G.turn,
+      declarer: G.declarer,
+      finalRound: G.finalRound,
+      players: G.players.map(function (p) {
+        return { name: p.name, color: p.color, isCPU: p.isCPU, connected: p.connected, pos: p.pos };
+      }),
+      suspectPos: G.suspectPos.slice(),
+      lastGuess: G.lastGuess,
+      pending: G.pending
+        ? { asker: G.pending.asker, target: G.pending.target, triple: G.pending.triple.slice() }
+        : null,
+      history: G.history.slice(-14),
+      log: G.log.slice(-14),
+      accuseSubmitted: G.accusations.map(function (a) { return !!a; }),
+      result: G.phase === "finished" ? {
+        envelope: G.envelope.slice(),
+        accusations: G.accusations.map(function (a) { return a.slice(); }),
+        scores: G.scores.slice(),
+        winners: G.winners.slice()
+      } : null,
+      me: me
+    };
+  }
+
+  function boardHtml(S) {
+    var guessRoom = S.lastGuess ? S.lastGuess.triple[1] - 7 : -1;
+    var dots = "";
+    for (var i = 1; i <= S.maxRounds; i++) {
+      dots += '<i class="' + (i < S.round ? "done" : i === S.round ? "now" : "") + '"></i>';
+    }
+    var html = '<div class="clockbar"><span>🕰️</span><span class="round">' + S.round + " / " +
+      S.maxRounds + ' 巡</span><span class="clockdots">' + dots + "</span>" +
+      (S.finalRound && S.phase === "play" ? "<span>⚠️ この巡で捜査終了</span>" : "") + "</div>";
+    html += '<div class="mansion">';
+    ROOMS.forEach(function (room, ri) {
+      html += '<div class="room' + (ri === guessRoom ? " guess" : "") + '">' +
+        '<div><span class="ricon">' + room.icon + '</span> <span class="rname">' + room.name + "</span></div>";
+      var pawns = S.players.map(function (p, pi) {
+        return p.pos === ri
+          ? '<span class="pawn" style="background:' + p.color + '" title="' + esc(p.name) + '">' +
+            esc(p.name.slice(0, 1)) + "</span>"
+          : "";
+      }).join("");
+      html += '<div class="pawns">' + pawns + "</div>";
+      var susps = SUSPECTS.map(function (s, si) {
+        return S.suspectPos[si] === ri
+          ? '<span class="susp-chip">' + s.icon + " " + s.name + "</span>" : "";
+      }).join("");
+      html += '<div class="suspects-in">' + susps + "</div></div>";
+    });
+    html += "</div>";
+    var waiting = SUSPECTS.map(function (s, si) {
+      return S.suspectPos[si] < 0
+        ? '<span class="susp-chip">' + s.icon + " " + s.name + "</span>" : "";
+    }).join(" ");
+    if (waiting) html += '<div class="suspect-strip">玄関で待機中：' + waiting + "</div>";
+    if (S.lastGuess) {
+      var lg = S.lastGuess;
+      html += '<div class="board-note">直近の推測：' + esc(S.players[lg.asker].name) + " → " +
+        esc(S.players[lg.target].name) + "「" + cardName(lg.triple[0]) + "が" + cardName(lg.triple[1]) +
+        "で" + cardName(lg.triple[2]) + "を使ったのでは？」</div>";
+    }
+    return html;
+  }
+
+  function selGroup(label, items, key, current, act) {
+    var html = '<div class="sel-group"><div class="glabel">' + label + '</div><div class="sel-grid">';
+    items.forEach(function (it) {
+      html += '<button type="button" class="sel-btn' + (current === it.value ? " on" : "") +
+        '" data-act="' + act + '" data-key="' + key + '" data-value="' + it.value + '">' +
+        it.label + "</button>";
+    });
+    return html + "</div></div>";
+  }
+  function cardItems(catIdx) {
+    return CATS[catIdx].map(function (c) {
+      return { value: c, label: cardInfo(c).icon + " " + cardName(c) };
+    });
+  }
+  function memoHtml(S) {
+    var me = S.me;
+    var groups = [["容疑者", 0], ["場所", 1], ["凶器", 2]];
+    var html = '<div class="memo-wrap"><table class="memo"><tr><th>カード</th>' +
+      S.players.map(function (p, pi) {
+        return "<th>" + esc(p.name.slice(0, 4)) + (pi === me.idx ? "（自）" : "") + "</th>";
+      }).join("") + "</tr>";
+    groups.forEach(function (g) {
+      html += '<tr class="ghead"><td colspan="5">' + g[0] + "</td></tr>";
+      CATS[g[1]].forEach(function (c) {
+        html += '<tr><td class="cname">' + cardInfo(c).icon + " " + cardName(c) + "</td>";
+        for (var pi = 0; pi < 4; pi++) {
+          var factOwner = me.memoFacts.owner[c];
+          var factNot = me.memoFacts.not[c] && me.memoFacts.not[c][pi];
+          if (factOwner === pi) {
+            html += '<td><button type="button" class="memo-cell fact-o" disabled aria-label="確定">○</button></td>';
+          } else if (factOwner !== undefined || factNot) {
+            html += '<td><button type="button" class="memo-cell fact-x" disabled aria-label="確定で違う">×</button></td>';
+          } else {
+            var mark = memoMarks[c + ":" + pi] || "";
+            var cls = mark === "○" ? " manual-o" : mark === "?" ? " manual-q" : "";
+            html += '<td><button type="button" class="memo-cell' + cls + '" data-act="memo" data-card="' +
+              c + '" data-player="' + pi + '">' + (mark || "・") + "</button></td>";
+          }
+        }
+        html += "</tr>";
+      });
+    });
+    html += "</table></div>" +
+      '<p class="small">黄色○／灰色×は事実の自動記録です。空きマスはタップで ○ → × → ? と付けられます。</p>';
+    return html;
+  }
+
+  function myPanelHtml(S, isHostScreen) {
+    var me = S.me;
+    if (!me) {
+      return '<div class="banner">観戦中です。盤面と履歴で推理を楽しんでください。</div>';
+    }
+    var html = "";
+    var myTurn = S.phase === "play" && S.turn === me.idx && !S.pending;
+    var waitingShow = S.pending && S.pending.target === me.idx;
+
+    if (S.phase === "finished" && S.result) {
+      var r = S.result;
+      var winnerNames = r.winners.map(function (i) { return S.players[i].name; }).join("、");
+      html += '<div class="envelope-reveal">✉️ 封筒の中身<br>' +
+        cardInfo(r.envelope[0]).icon + " " + cardName(r.envelope[0]) + " が " +
+        cardInfo(r.envelope[1]).icon + " " + cardName(r.envelope[1]) + " で " +
+        cardInfo(r.envelope[2]).icon + " " + cardName(r.envelope[2]) + " を使った</div>";
+      html += '<table class="result-table"><tr><th>プレイヤー</th><th>告発</th><th>得点</th></tr>';
+      S.players.forEach(function (p, pi) {
+        var a = r.accusations[pi];
+        html += "<tr><td>" + (r.winners.indexOf(pi) >= 0 ? "🏆 " : "") + esc(p.name) + "</td><td>" +
+          cardName(a[0]) + "・" + cardName(a[1]) + "・" + cardName(a[2]) + "</td><td>" +
+          r.scores[pi] + "点</td></tr>";
+      });
+      html += "</table>";
+      html += '<div class="banner mine">優勝：' + esc(winnerNames) + "さん" +
+        (r.winners.length > 1 ? "（同点優勝）" : "") + "</div>";
+      if (mode === "host") {
+        html += '<div class="row"><button type="button" data-act="rematch">もう一度遊ぶ</button></div>';
+      }
+      return html;
+    }
+
+    if (waitingShow && me.pendingChoice) {
+      html += '<div class="banner mine">' + esc(S.players[me.pendingChoice.asker].name) +
+        "さんに聞かれました。見せるカードを1枚選んでください（相手にだけ見えます）</div>";
+      html += '<div class="hand">' + me.pendingChoice.choices.map(function (c) {
+        return '<button type="button" class="hcard" data-act="showCard" data-card="' + c + '">' +
+          cardInfo(c).icon + " " + cardName(c) + "</button>";
+      }).join("") + "</div>";
+    } else if (S.phase === "play" && myTurn) {
+      html += '<div class="banner mine">あなたの手番です。推測を選んで、聞く相手を指名してください</div>';
+      html += selGroup("容疑者", cardItems(0), "s", sel.s, "selAsk");
+      html += selGroup("場所（移動先）", cardItems(1), "r", sel.r, "selAsk");
+      html += selGroup("凶器", cardItems(2), "w", sel.w, "selAsk");
+      html += selGroup("聞く相手", S.players.map(function (p, pi) {
+        return pi === me.idx ? null : { value: pi, label: "👤 " + p.name };
+      }).filter(Boolean), "target", sel.target, "selAsk");
+      var ready = sel.s !== null && sel.r !== null && sel.w !== null && sel.target !== null;
+      html += '<div class="row"><button type="button" data-act="ask" ' + (ready ? "" : "disabled") +
+        ">この推測で聞く</button></div>";
+      if (S.declarer < 0) {
+        if (!declareArmed) {
+          html += '<div class="row" style="margin-top:8px"><button type="button" class="danger" data-act="declareArm">解決した！と宣言する</button></div>' +
+            '<p class="small" style="text-align:center">宣言するとこの巡で捜査終了し、全員で一斉告発します。</p>';
+        } else {
+          html += '<div class="banner final">本当に宣言しますか？この巡の残りの人を回して告発に入ります。</div>' +
+            '<div class="row"><button type="button" class="danger" data-act="declare">宣言する</button>' +
+            '<button type="button" class="ghost" data-act="declareCancel">やめる</button></div>';
+        }
+      }
+    } else if (S.phase === "accuse") {
+      if (me.accused) {
+        html += '<div class="banner">告発を提出しました。全員の提出を待っています…</div>';
+      } else {
+        html += '<div class="banner mine">一斉告発の時間です。犯人・場所・凶器を選んで提出してください</div>';
+        html += selGroup("犯人", cardItems(0), "s", accuseSel.s, "selAccuse");
+        html += selGroup("場所", cardItems(1), "r", accuseSel.r, "selAccuse");
+        html += selGroup("凶器", cardItems(2), "w", accuseSel.w, "selAccuse");
+        var aReady = accuseSel.s !== null && accuseSel.r !== null && accuseSel.w !== null;
+        html += '<div class="row"><button type="button" data-act="accuse" ' + (aReady ? "" : "disabled") +
+          ">告発を提出する</button></div>";
+      }
+      html += '<p class="small" style="text-align:center">提出状況：' +
+        S.players.map(function (p, pi) {
+          return esc(p.name) + (S.accuseSubmitted[pi] ? " ✅" : " …");
+        }).join("　") + "</p>";
+    }
+
+    /* 秘密情報（手札・通知・メモ）。ホスト共有画面では既定で伏せる */
+    var hideSecret = isHostScreen && !solo && !secretShown;
+    html += '<div class="secret-box"><div class="row" style="justify-content:space-between">' +
+      "<b>🔒 あなたの手札と推理メモ</b>" +
+      (isHostScreen && !solo
+        ? '<button type="button" class="ghost" data-act="toggleSecret">' +
+          (secretShown ? "隠す" : "表示する") + "</button>"
+        : "") +
+      "</div>";
+    if (hideSecret) {
+      html += '<p class="small">共有画面のため伏せています。「表示する」を押したときだけ見えます。見終わったら隠してください。</p>';
+    } else {
+      if (me.notice) {
+        html += '<div class="notice">👀 ' + esc(S.players[me.notice.from].name) + "さんは「" +
+          cardInfo(me.notice.card).icon + " " + cardName(me.notice.card) + "」を持っていました。</div>";
+      }
+      html += '<div class="hand">' + me.hand.map(function (c) {
+        return '<span class="hcard">' + cardInfo(c).icon + " " + cardName(c) + "</span>";
+      }).join("") + "</div>";
+      html += "<details" + (isHostScreen ? "" : " open") + "><summary>📝 推理メモ</summary>" +
+        memoHtml(S) + "</details>";
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function bannerHtml(S) {
+    if (S.phase === "finished") return '<div class="banner">事件解決。結果は下に表示されています。</div>';
+    if (S.phase === "accuse") return '<div class="banner final">⚖️ 一斉告発の時間です</div>';
+    if (S.pending) {
+      return '<div class="banner">' + esc(S.players[S.pending.asker].name) + "さんが" +
+        esc(S.players[S.pending.target].name) + "さんに聞いています…</div>";
+    }
+    var cur = S.players[S.turn];
+    var mine = S.me && S.turn === S.me.idx;
+    return '<div class="banner' + (mine ? " mine" : "") + '">' + S.round + "巡目：" +
+      esc(cur.name) + "さんの手番" + (cur.isCPU ? "（CPU）" : "") +
+      (S.finalRound ? "／この巡で捜査終了" : "") + "</div>";
+  }
+  function playersHtml(S, isHostScreen) {
+    return S.players.map(function (p, pi) {
+      var meta = [];
+      if (p.isCPU) meta.push("CPU");
+      else if (!p.connected) meta.push("切断中");
+      if (S.declarer === pi) meta.push("解決宣言");
+      if (S.phase === "accuse") meta.push(S.accuseSubmitted[pi] ? "告発済み" : "告発待ち");
+      var btn = "";
+      if (isHostScreen && mode === "host" && S.phase !== "finished" && !p.isCPU && !p.connected) {
+        btn = '<button type="button" class="ghost" data-act="toCpu" data-player="' + pi + '">CPUに任せる</button>';
+      }
+      return '<div class="prow' + (S.phase === "play" && S.turn === pi ? " turn" : "") + '">' +
+        '<span class="dot" style="background:' + p.color + '"></span>' + esc(p.name) +
+        (S.me && S.me.idx === pi ? "（あなた）" : "") +
+        '<span class="meta">' + meta.join("・") + "</span>" + btn + "</div>";
+    }).join("");
+  }
+  function historyHtml(S) {
+    if (!S.history.length) return '<div class="small">まだ聞き込みはありません。</div>';
+    return S.history.slice().reverse().map(function (h) {
+      return "<div>" + h.round + "巡目 " + esc(S.players[h.asker].name) + " → " +
+        esc(S.players[h.target].name) + "「" + cardName(h.triple[0]) + "・" + cardName(h.triple[1]) +
+        "・" + cardName(h.triple[2]) + "」" + (h.has ? "あった" : "なかった") + "</div>";
+    }).join("");
+  }
+  function renderSide(prefix, S, isHostScreen) {
+    syncMemoGame(S.gameId);
+    $(prefix + "Banner").innerHTML = bannerHtml(S);
+    $(prefix + "Players").innerHTML = playersHtml(S, isHostScreen);
+    $(prefix + "MyPanel").innerHTML = myPanelHtml(S, isHostScreen);
+    $(prefix + "Log").innerHTML = historyHtml(S);
+  }
+  function renderHost() {
+    if (!G) return;
+    var S = publicState(myIdx);
+    $("board").innerHTML = boardHtml(S);
+    renderSide("host", S, true);
+  }
+  function renderGuest() {
+    if (!guestState) return;
+    $("guestBoard").innerHTML = '<div id="boardWrap" style="padding:10px">' + boardHtml(guestState) + "</div>";
+    renderSide("guest", guestState, false);
+  }
+  function broadcast() {
+    if (!G) return;
+    Object.keys(playerConns).forEach(function (idx) {
+      var conn = playerConns[idx];
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(Number(idx)) }); } catch (e) {}
+      }
+    });
+    spectatorConns.forEach(function (conn) {
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+      }
+    });
+  }
+  function afterAction() {
+    broadcast();
+    renderHost();
+    scheduleCpu();
+  }
+  function scheduleCpu() {
+    clearTimeout(cpuTimer);
+    if (!G) return;
+    if (G.phase === "play" && G.pending && G.players[G.pending.target].isCPU) {
+      cpuTimer = setTimeout(function () {
+        var p = G.pending;
+        if (p) applyShow(p.target, cpuChooseShow(G.know[p.asker], p.held));
+        afterAction();
+      }, 1300);
+      return;
+    }
+    if (G.phase === "play" && !G.pending && G.players[G.turn].isCPU) {
+      cpuTimer = setTimeout(function () {
+        var idx = G.turn;
+        var act = cpuDecide(idx);
+        if (act.type === "declare") applyDeclare(idx);
+        else applyAsk(idx, act);
+        afterAction();
+      }, 1500);
+    }
+  }
+  function doAction(act) {
+    if (mode === "host") {
+      if (myIdx < 0) { toast("ホストは表示専用です"); return; }
+      var ok = false;
+      if (act.type === "ask") ok = applyAsk(myIdx, act);
+      else if (act.type === "show") ok = applyShow(myIdx, act.card);
+      else if (act.type === "declare") ok = applyDeclare(myIdx);
+      else if (act.type === "accuse") ok = submitAccusation(myIdx, act.triple);
+      if (ok) { declareArmed = false; afterAction(); }
+      else toast("その操作はできません");
+    } else if (guestConn && guestConn.open) {
+      guestConn.send({ type: "action", action: act });
+      declareArmed = false;
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest ? ev.target.closest("[data-act]") : null;
+    if (!t || t.disabled) return;
+    var act = t.getAttribute("data-act");
+    function rerender() { if (mode === "host") renderHost(); else renderGuest(); }
+    if (act === "selAsk") {
+      sel[t.getAttribute("data-key")] = Number(t.getAttribute("data-value"));
+      rerender();
+    } else if (act === "selAccuse") {
+      accuseSel[t.getAttribute("data-key")] = Number(t.getAttribute("data-value"));
+      rerender();
+    } else if (act === "ask") {
+      doAction({ type: "ask", target: sel.target, triple: [sel.s, sel.r, sel.w] });
+    } else if (act === "showCard") {
+      doAction({ type: "show", card: Number(t.getAttribute("data-card")) });
+    } else if (act === "declareArm") {
+      declareArmed = true; rerender();
+    } else if (act === "declareCancel") {
+      declareArmed = false; rerender();
+    } else if (act === "declare") {
+      doAction({ type: "declare" });
+    } else if (act === "accuse") {
+      doAction({ type: "accuse", triple: [accuseSel.s, accuseSel.r, accuseSel.w] });
+    } else if (act === "memo") {
+      var key = t.getAttribute("data-card") + ":" + t.getAttribute("data-player");
+      var cur = memoMarks[key] || "";
+      var next = cur === "" ? "○" : cur === "○" ? "×" : cur === "×" ? "?" : "";
+      if (next) memoMarks[key] = next; else delete memoMarks[key];
+      saveMemo();
+      rerender();
+    } else if (act === "toggleSecret") {
+      secretShown = !secretShown;
+      renderHost();
+    } else if (act === "toCpu") {
+      if (mode !== "host" || !G) return;
+      var pi = Number(t.getAttribute("data-player"));
+      var p = G.players[pi];
+      if (p && !p.isCPU && !p.connected) {
+        p.isCPU = true;
+        p.name = p.name + "（CPU代行）";
+        G.log.push(p.name + "に切り替えました。");
+        if (G.phase === "accuse") cpuAccuseAll();
+        afterAction();
+      }
+    } else if (act === "rematch") {
+      if (mode !== "host" || !G) return;
+      var defs = G.players.map(function (p) {
+        return { name: p.name.replace(/（CPU代行）$/, ""), isCPU: p.isCPU, isHost: p.isHost };
+      });
+      var connected = G.players.map(function (p) { return p.connected; });
+      newGame(defs);
+      G.players.forEach(function (p, i) { p.connected = p.isCPU ? true : connected[i]; });
+      secretShown = false;
+      afterAction();
+      toast("新しい事件が始まりました");
+    }
+  });
+
+  /* ---------- ホスト ---------- */
+  function show(id) {
+    ["lobbyView", "hostView", "guestView"].forEach(function (v) {
+      $(v).classList.toggle("hidden", v !== id);
+    });
+  }
+  function renderLobbyGuests() {
+    var names = [];
+    if ($("hostPlay").checked) names.push((myName || "ホスト") + "（ホスト）");
+    lobbyGuests.forEach(function (g) { names.push(g.name); });
+    $("playerCount").textContent = "（" + names.length + "人）";
+    $("playerList").innerHTML = names.length
+      ? names.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("")
+      : "<li>まだ参加者がいません</li>";
+  }
+  function startHost(isSolo) {
+    mode = "host";
+    solo = !!isSolo;
+    show("hostView");
+    myName = ($("soloName").value || myName || "ホスト").trim().slice(0, 10) || "ホスト";
+    try { localStorage.setItem("envelope-name", myName); } catch (e) {}
+    if (solo) {
+      $("inviteBox").classList.add("hidden");
+      $("hostSetup").classList.add("hidden");
+      $("hostGame").classList.remove("hidden");
+      myIdx = 0;
+      secretShown = true;
+      var defs = [{ name: myName, isHost: true }];
+      CPU_NAMES.slice(0, 3).forEach(function (n) { defs.push({ name: n, isCPU: true }); });
+      newGame(defs);
+      $("connState").textContent = "CPU対戦中です";
+      afterAction();
+      return;
+    }
+    var code = makeCode();
+    $("roomCodeText").textContent = code;
+    var url = baseUrl() + "?r=" + code;
+    $("qrBox").innerHTML = "";
+    if (typeof window.QRCode !== "undefined") {
+      new window.QRCode($("qrBox"), { text: url, width: 200, height: 200, correctLevel: window.QRCode.CorrectLevel.M });
+    } else {
+      $("qrBox").textContent = url;
+    }
+    $("copyBtn").onclick = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("参加リンクをコピーしました"); });
+      else toast(url);
+    };
+    renderLobbyGuests();
+    if (typeof window.Peer === "undefined") {
+      $("connState").textContent = "PeerJSを読み込めませんでした";
+      return;
+    }
+    hostPeer = new Peer(PEER_PREFIX + code);
+    hostPeer.on("open", function () {
+      $("connState").textContent = "参加を受け付けています。ホストのタブは開いたままにしてください。";
+    });
+    hostPeer.on("connection", function (conn) { setupGuestConn(conn); });
+    hostPeer.on("error", function (err) {
+      if (err && err.type === "unavailable-id") { toast("部屋コードが重なったため作り直します"); startHost(false); }
+    });
+    hostPeer.on("disconnected", function () { try { hostPeer.reconnect(); } catch (e) {} });
+  }
+  function setupGuestConn(conn) {
+    conn.on("data", function (msg) {
+      if (!msg) return;
+      if (msg.type === "hello") {
+        var name = String(msg.name || "ゲスト").trim().slice(0, 10) || "ゲスト";
+        if (G && G.phase !== "finished") {
+          var seat = -1;
+          G.players.forEach(function (p, i) {
+            if (!p.isCPU && !p.isHost && p.name === name && !p.connected) seat = i;
+          });
+          if (seat >= 0) {
+            playerConns[seat] = conn;
+            G.players[seat].connected = true;
+            conn.__playerIdx = seat;
+            G.log.push(name + "さんが再接続しました");
+            broadcast();
+            renderHost();
+          } else {
+            if (spectatorConns.indexOf(conn) < 0) spectatorConns.push(conn);
+            conn.__playerIdx = -1;
+            try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+          }
+          return;
+        }
+        if (!lobbyGuests.some(function (g) { return g.conn === conn; })) {
+          lobbyGuests.push({ name: name, conn: conn });
+          toast(name + "さんが参加しました");
+          renderLobbyGuests();
+        }
+        try {
+          conn.send({ type: "lobby", players: lobbyGuests.map(function (g) { return g.name; }) });
+        } catch (e) {}
+      } else if (msg.type === "action") {
+        var idx = conn.__playerIdx;
+        if (typeof idx !== "number" || idx < 0) return;
+        var a = msg.action || {};
+        var ok = false;
+        if (a.type === "ask") ok = applyAsk(idx, a);
+        else if (a.type === "show") ok = applyShow(idx, a.card);
+        else if (a.type === "declare") ok = applyDeclare(idx);
+        else if (a.type === "accuse") ok = submitAccusation(idx, a.triple);
+        if (ok) afterAction();
+      }
+    });
+    conn.on("close", function () { guestLeft(conn); });
+    conn.on("error", function () { guestLeft(conn); });
+  }
+  function guestLeft(conn) {
+    lobbyGuests = lobbyGuests.filter(function (g) { return g.conn !== conn; });
+    spectatorConns = spectatorConns.filter(function (c) { return c !== conn; });
+    var idx = conn.__playerIdx;
+    if (G && typeof idx === "number" && idx >= 0 && playerConns[idx] === conn) {
+      delete playerConns[idx];
+      G.players[idx].connected = false;
+      G.log.push(G.players[idx].name + "さんの接続が切れました（同じ名前で再参加すると復帰できます）");
+      broadcast();
+      renderHost();
+    }
+    renderLobbyGuests();
+  }
+  function startGameFromLobby() {
+    var defs = [];
+    if ($("hostPlay").checked) defs.push({ name: myName || "ホスト", isHost: true });
+    lobbyGuests.slice(0, 4 - defs.length).forEach(function (g) { defs.push({ name: g.name }); });
+    var cpu = 0;
+    while (defs.length < 4) defs.push({ name: CPU_NAMES[cpu++], isCPU: true });
+    myIdx = $("hostPlay").checked ? 0 : -1;
+    playerConns = {};
+    spectatorConns = [];
+    var offset = myIdx === 0 ? 1 : 0;
+    lobbyGuests.forEach(function (g, i) {
+      var seat = offset + i;
+      if (seat < defs.length && !defs[seat].isCPU) {
+        playerConns[seat] = g.conn;
+        g.conn.__playerIdx = seat;
+      } else {
+        spectatorConns.push(g.conn);
+        g.conn.__playerIdx = -1;
+      }
+    });
+    $("inviteBox").classList.add("hidden");
+    $("hostSetup").classList.add("hidden");
+    $("hostGame").classList.remove("hidden");
+    secretShown = false;
+    newGame(defs);
+    afterAction();
+  }
+
+  /* ---------- ゲスト ---------- */
+  var guest = { code: "", peer: null, helloTimer: null };
+  function openGuest(code) {
+    mode = "guest";
+    guest.code = code;
+    show("guestView");
+    $("guestCode").textContent = code;
+    if (myName) $("nameInput").value = myName;
+    $("connectBtn").onclick = connectGuest;
+  }
+  function connectGuest() {
+    myName = ($("nameInput").value || "ゲスト").trim().slice(0, 10) || "ゲスト";
+    try { localStorage.setItem("envelope-name", myName); } catch (e) {}
+    if (typeof window.Peer === "undefined") { toast("PeerJSを読み込めませんでした"); return; }
+    $("connectBtn").disabled = true;
+    $("connectBtn").textContent = "接続しています…";
+    if (guest.peer) { try { guest.peer.destroy(); } catch (e) {} }
+    guest.peer = new Peer();
+    guest.peer.on("open", function () {
+      guestConn = guest.peer.connect(PEER_PREFIX + guest.code, { serialization: "json" });
+      guestConn.on("open", function () {
+        var sendHello = function () {
+          if (guestConn && guestConn.open) {
+            try { guestConn.send({ type: "hello", name: myName }); } catch (e) {}
+          }
+        };
+        sendHello();
+        clearInterval(guest.helloTimer);
+        guest.helloTimer = setInterval(sendHello, 2000);
+      });
+      guestConn.on("data", function (msg) {
+        if (!msg) return;
+        clearInterval(guest.helloTimer);
+        $("guestSetup").classList.add("hidden");
+        $("guestPlay").classList.remove("hidden");
+        if (msg.type === "lobby") {
+          $("guestBanner").innerHTML = '<div class="banner">参加しました。ホストのスタートを待っています…</div>';
+          $("guestPlayers").innerHTML = msg.players.map(function (n) {
+            return '<div class="prow">' + esc(n) + "</div>";
+          }).join("");
+          $("guestBoard").innerHTML = "";
+          $("guestMyPanel").innerHTML = "";
+        } else if (msg.type === "state") {
+          guestState = msg.state;
+          renderGuest();
+        }
+      });
+      guestConn.on("close", function () {
+        toast("ホストとの接続が切れました");
+        $("connectBtn").disabled = false;
+        $("connectBtn").textContent = "再接続する";
+        $("guestSetup").classList.remove("hidden");
+      });
+      guestConn.on("error", function () { toast("接続エラーが起きました"); });
+    });
+    guest.peer.on("error", function (err) {
+      clearInterval(guest.helloTimer);
+      if (err && err.type === "peer-unavailable") toast("ホストが見つかりません。部屋コードを確認してね");
+      else toast("接続エラー：" + (err && err.type ? err.type : err));
+      $("connectBtn").disabled = false;
+      $("connectBtn").textContent = "ホストに接続する";
+    });
+    guest.peer.on("disconnected", function () { try { guest.peer.reconnect(); } catch (e) {} });
+  }
+
+  /* ---------- 入口 ---------- */
+  $("hostRules").innerHTML = rulesHtml();
+  $("hostRules2").innerHTML = rulesHtml();
+  $("guestRules").innerHTML = rulesHtml();
+  $("hostBtn").onclick = function () { startHost(false); };
+  $("soloBtn").onclick = function () { startHost(true); };
+  $("startBtn").onclick = startGameFromLobby;
+  $("hostPlay").onchange = renderLobbyGuests;
+  $("joinBtn").onclick = function () {
+    var code = $("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { toast("部屋コードは6文字です"); return; }
+    openGuest(code);
+  };
+  $("portalFsBtn").onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(function () {});
+  };
+  if (myName) { $("soloName").value = myName; $("nameInput").value = myName; }
+  var joinRoom = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (joinRoom.length === 6) openGuest(joinRoom);
+
+  window.__envTest = {
+    newGame: newGame, cpuDecide: cpuDecide, cpuChooseShow: cpuChooseShow,
+    applyAsk: applyAsk, applyShow: applyShow, applyDeclare: applyDeclare,
+    submitAccusation: submitAccusation, publicState: publicState,
+    get G() { return G; }
+  };
+})();
+</script>
+</body>
+</html>
