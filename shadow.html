@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月夜の三つの影 | みんなの遊び場</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script src="room-bridge.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100dvh;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    background:radial-gradient(1000px 560px at 50% -10%,#2c3a6e 0%,#1a2347 55%,#0d1229 100%);color:#f7f0e1}
+  header{padding:16px 20px 4px;text-align:center}
+  h1{font-size:clamp(26px,5vw,40px);margin:0;letter-spacing:.05em}
+  .lead{opacity:.92;margin:6px 0 0;line-height:1.7;font-size:14px}
+  main{max-width:1280px;margin:0 auto;padding:14px}
+  .card{background:#fffdf4;color:#232038;border-radius:18px;padding:20px;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+  .hidden{display:none!important}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;min-height:48px;cursor:pointer;
+    background:linear-gradient(135deg,#e8c85a,#b8862e);color:#2b2110;box-shadow:0 4px 0 #7c5a16;transition:transform .1s}
+  button:active{transform:translateY(2px);box-shadow:none}
+  button.sub{background:#4a5aa8;color:#fff;box-shadow:0 4px 0 #2e3a75}
+  button.ghost{background:#e8e0cc;color:#232038;box-shadow:0 4px 0 #c9bc98}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  input{font:inherit;font-size:16px;padding:11px 14px;min-height:48px;border:2px solid #d8cdb2;border-radius:12px;background:#fff;color:#232038}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:980px;margin:24px auto}
+  .choice{text-align:center}
+  .choice .icon{font-size:44px}
+  .choice p{color:rgba(35,32,56,.78);line-height:1.7;font-size:14px}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+  .small{font-size:13px;color:rgba(35,32,56,.78);line-height:1.7}
+  #hostView{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start}
+  #hostSide{max-height:calc(100dvh - 130px);overflow-y:auto;overscroll-behavior:contain}
+  #boardWrap{background:linear-gradient(180deg,#232f5e 0%,#141a38 70%,#0e1330 100%);border-radius:18px;padding:14px;
+    box-shadow:0 14px 34px rgba(0,0,0,.4);position:relative;overflow:hidden}
+  #boardWrap::before{content:"";position:absolute;top:14px;right:22px;width:54px;height:54px;border-radius:50%;
+    background:radial-gradient(circle at 38% 38%,#fffbe8,#f2df9e 70%,#e3c878);box-shadow:0 0 34px 10px rgba(242,223,158,.45)}
+  .roomCode{font-size:34px;font-weight:900;letter-spacing:.3em;text-align:center;margin:4px 0}
+  #qrBox{display:grid;place-items:center;margin:8px auto}
+  #playerList{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+  #playerList li{background:#f1ecd9;border-radius:12px;padding:8px 12px;font-weight:800}
+  .check{display:flex;gap:8px;align-items:center;font-weight:700;margin:10px 0;font-size:14px;line-height:1.6}
+  .check input{width:22px;height:22px;flex:none}
+  .prow{display:flex;align-items:center;gap:8px;background:#f1ecd9;border-radius:12px;padding:8px 12px;margin:6px 0;font-weight:800}
+  .prow.turn{outline:3px solid #e8c85a}
+  .prow .dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.2)}
+  .prow .meta{margin-left:auto;font-size:12px;color:rgba(35,32,56,.72);font-weight:700;text-align:right}
+  .prow .score{font-size:17px;white-space:nowrap}
+  .prow button{min-height:44px;padding:8px 14px;font-size:13px}
+  .banner{background:#232038;color:#f7f0e1;border-radius:14px;padding:12px 16px;font-weight:900;text-align:center;margin:10px 0;line-height:1.6}
+  .banner.mine{background:linear-gradient(135deg,#e8c85a,#d89a35);color:#2b2110}
+  .banner.final{background:#4a5aa8;color:#fff}
+  .log{font-size:12.5px;color:rgba(35,32,56,.85);line-height:1.8;max-height:170px;overflow-y:auto}
+  h3{margin:16px 0 6px;font-size:16px}
+  #guestView{max-width:560px;margin:0 auto}
+  #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-16px);z-index:80;background:#232038;color:#f7f0e1;
+    font-weight:800;border-radius:999px;padding:12px 22px;box-shadow:0 14px 34px rgba(0,0,0,.45);
+    opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .portal-menu{position:fixed;top:10px;left:10px;z-index:60}
+  .portal-menu>summary{list-style:none;cursor:pointer;width:44px;height:44px;border-radius:50%;
+    background:rgba(35,32,56,.9);display:grid;place-items:center}
+  .portal-menu>summary::-webkit-details-marker{display:none}
+  .portal-panel{position:absolute;top:52px;left:0;background:#fffdf4;color:#232038;border-radius:16px;
+    padding:14px;width:230px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+  .portal-panel b{display:block}
+  .portal-panel span{font-size:12px;color:rgba(35,32,56,.7)}
+  .portal-item{display:block;width:100%;text-align:left;margin-top:8px;background:#f0e8d4;color:#232038;
+    box-shadow:none;text-decoration:none;font-weight:900;border-radius:999px;padding:12px 16px;min-height:48px}
+  /* 盤面 */
+  .casebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#f7f0e1;font-weight:900;margin-bottom:10px;position:relative;z-index:1}
+  .casebar .case{font-size:20px}
+  .casedots{display:flex;gap:4px}
+  .casedots i{width:14px;height:14px;border-radius:50%;background:rgba(247,240,225,.25);display:block}
+  .casedots i.done{background:#e8c85a}
+  .casedots i.now{background:#fff;outline:2px solid #e8c85a}
+  .suspects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;position:relative;z-index:1}
+  .suspect{background:linear-gradient(180deg,#39477f,#232c55);color:#f7f0e1;border-radius:14px;padding:10px 8px;
+    border:3px solid transparent;text-align:center}
+  .suspect.culprit{border-color:#e8c85a;box-shadow:0 0 0 3px rgba(232,200,90,.5),0 0 26px rgba(232,200,90,.45)}
+  .suspect .sletter{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;
+    background:#f7f0e1;color:#232038;font-weight:900}
+  .suspect .sname{font-weight:900;font-size:17px;margin-top:4px}
+  .suspect svg{height:118px;max-width:100%;margin:2px auto 0;display:block}
+  .shadowbar{height:12px;background:rgba(0,0,0,.45);border-radius:999px;margin:6px 2px 2px;position:relative;overflow:hidden}
+  .shadowbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#0a0e24,#3d4a8a);border-radius:999px;display:block}
+  .shadowlen{font-weight:900;font-size:15px;min-height:22px}
+  .culprit-badge{display:inline-block;background:#e8c85a;color:#2b2110;border-radius:999px;
+    padding:2px 12px;font-weight:900;margin-top:2px}
+  .eyemarks{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;min-height:24px;margin-top:4px}
+  .eyemark{font-size:11px;font-weight:900;border-radius:999px;padding:2px 7px;color:#fff;
+    border:2px solid rgba(255,255,255,.55);opacity:.55}
+  .eyemark.now{opacity:1;outline:2px solid #fff}
+  .chips{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;min-height:34px;margin-top:6px}
+  .chip{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:900;font-size:13px;
+    display:grid;place-items:center;border:2px dashed rgba(255,255,255,.85);position:relative}
+  .chip .pos{position:absolute;top:-7px;right:-7px;background:#f7f0e1;color:#232038;border-radius:50%;
+    width:16px;height:16px;font-size:10px;display:grid;place-items:center}
+  .chip-delta{font-size:12px;font-weight:900;min-height:16px}
+  .board-note{color:#f7f0e1;font-weight:800;margin-top:8px;line-height:1.7;position:relative;z-index:1}
+  /* 操作パネル */
+  .seen-box{border:2px dashed #4a5aa8;border-radius:14px;padding:10px 12px;margin:10px 0;background:#eef1ff}
+  .seen-vals{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .seen-val{background:#232038;color:#f7f0e1;border-radius:12px;padding:10px 14px;font-weight:900;min-height:48px;
+    display:inline-flex;align-items:center;gap:6px;font-size:16px}
+  .accuse-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .accuse-btn{background:#fff;color:#232038;border:3px solid #c9c2e8;box-shadow:none;border-radius:14px;
+    padding:10px 4px;min-height:64px;font-size:15px;line-height:1.45}
+  .accuse-btn .risk{display:block;font-size:12px;font-weight:800;color:rgba(35,32,56,.72)}
+  .accuse-btn.on{background:#4a5aa8;color:#fff;border-color:#4a5aa8}
+  .accuse-btn.on .risk{color:rgba(255,255,255,.85)}
+  .result-table{width:100%;border-collapse:collapse;font-weight:800}
+  .result-table td,.result-table th{padding:8px 6px;border-bottom:1px solid #e8dfc8;text-align:right}
+  .result-table td:first-child,.result-table th:first-child{text-align:left}
+  details{margin:12px 0}
+  summary{font-weight:900;cursor:pointer;padding:10px 0;min-height:44px}
+  .rules{line-height:1.9;font-size:14px}
+  .rules li{margin:4px 0}
+  @media(max-width:860px){
+    #hostView{grid-template-columns:minmax(0,1fr)}
+    #hostSide{max-height:none;order:2}
+    #boardWrap{order:1}
+    header{padding-top:12px}
+    .lead{font-size:13px}
+    main{padding:10px}
+    .card{padding:14px}
+    .suspect svg{height:76px}
+    .suspect .sname{font-size:14px}
+    .banner{padding:9px 10px;margin:8px 0}
+    .prow{padding:6px 10px;margin:4px 0}
+  }
+  @media(max-width:480px){
+    /* プレイ中は1画面に収める: ヘッダーを畳み、盤面と操作を圧縮する */
+    body.playing header{display:none}
+    body.playing #guestTitle{display:none}
+    body.playing #connState{display:none}
+    body.finished #boardWrap,body.finished #guestBoard{display:none}
+    #hostView{gap:8px}
+    main{padding:6px}
+    .card{padding:10px}
+    .banner{padding:6px 10px;margin:5px 0;font-size:14px}
+    #boardWrap{padding:8px}
+    .casebar{margin-bottom:6px}
+    .casebar .case{font-size:16px}
+    .board-note{display:none}
+    .suspects{gap:6px}
+    .suspect{padding:6px 3px}
+    .suspect .sletter{width:22px;height:22px;font-size:13px;vertical-align:middle}
+    .suspect .sname{display:inline-block;font-size:13px;margin:0 0 0 3px;vertical-align:middle}
+    .suspect svg{height:40px}
+    .shadowbar{height:8px;margin:4px 2px 1px}
+    .shadowlen{font-size:13px;min-height:18px}
+    .eyemarks{min-height:20px;margin-top:2px}
+    .eyemark{font-size:10px;padding:1px 5px}
+    .chips{min-height:26px;margin-top:4px}
+    .chip{width:24px;height:24px;font-size:11px}
+    #hostPlayers,#guestPlayers{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+    .prow{margin:0;padding:5px 8px;font-size:13px;min-width:0}
+    .prow .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .prow .meta{display:none}
+    .prow .score{font-size:14px;margin-left:auto}
+    .seen-box{padding:7px 9px;margin:7px 0}
+    .seen-vals{margin-top:4px}
+    .seen-val{min-height:36px;padding:5px 9px;font-size:14px}
+    .accuse-grid{gap:6px;margin:7px 0}
+    .accuse-btn{min-height:52px;font-size:14px;padding:7px 2px}
+    .result-table td,.result-table th{padding:5px 4px}
+    details{margin:6px 0}
+  }
+</style>
+</head>
+<body>
+<details class="portal-menu" id="portalMenu">
+  <summary aria-label="メニューを開く"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+  <div class="portal-panel" role="menu">
+    <b>月夜の三つの影</b><span>みんなの遊び場</span>
+    <a class="portal-item" href="index.html">ロビーに戻る →</a>
+    <button type="button" class="portal-item" id="portalFsBtn">全画面表示 ↗</button>
+  </div>
+</details>
+
+<header>
+  <h1>🌙 月夜の三つの影</h1>
+  <p class="lead">現場に残った影は、容疑者3人の中で真ん中の長さ。2人分の影だけを見て告発しよう。先に置けば＋2点、乗れば＋1点、間違えれば積んだ順に失点（2〜4人・4事件・約10分）</p>
+</header>
+<main>
+  <section id="lobbyView" class="choices">
+    <div class="card choice">
+      <div class="icon">🖥️</div><h2>PCでホストになる</h2>
+      <p>この画面が月夜の盤面になります。QRコードをスマホで読み取って参加してもらってください。見た影の長さは各自のスマホにだけ表示されます。</p>
+      <button id="hostBtn">ホスト画面を開く</button>
+    </div>
+    <div class="card choice">
+      <div class="icon">📱</div><h2>スマホで参加する</h2>
+      <p>ホスト画面のQRコードを読み取るか、部屋コードを入力してください。</p>
+      <div class="row"><input id="joinCode" placeholder="部屋コード" maxlength="6" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
+      <button id="joinBtn" class="sub">参加</button></div>
+    </div>
+    <div class="card choice">
+      <div class="icon">🤖</div><h2>1人でCPU対戦</h2>
+      <p>この端末だけでCPU3人と対戦します。まず試すならこれが早いです。</p>
+      <div class="row"><input id="soloName" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <div class="row" style="margin-top:10px"><button id="soloBtn" class="sub" style="width:100%">CPU対戦スタート</button></div>
+    </div>
+  </section>
+
+  <section id="hostView" class="hidden">
+    <div class="card" id="hostSide">
+      <div id="inviteBox">
+        <div class="small" style="text-align:center">スマホでQRコードを読み取って参加</div>
+        <div id="qrBox"></div>
+        <div class="roomCode" id="roomCodeText">------</div>
+        <div class="row"><button id="copyBtn" class="ghost">参加リンクをコピー</button></div>
+      </div>
+      <div id="hostSetup">
+        <h3>参加者 <span id="playerCount"></span></h3>
+        <ul id="playerList"></ul>
+        <label class="check"><input type="checkbox" id="hostPlay" checked> ホストも参加する（見た影は既定で伏せて表示します）</label>
+        <p class="small">席は常に4つで、足りない分はCPUが補充します。5人目からは観戦になります。</p>
+        <div class="row" style="margin-top:12px">
+          <button id="startBtn">ゲームスタート</button>
+        </div>
+        <div id="hostRules"></div>
+      </div>
+      <div id="hostGame" class="hidden">
+        <div id="hostBanner"></div>
+        <div id="hostPlayers"></div>
+        <div id="hostMyPanel"></div>
+        <div id="hostControls"></div>
+        <details>
+          <summary>📜 事件の記録</summary>
+          <div class="log" id="hostLog"></div>
+        </details>
+        <div id="hostRules2"></div>
+      </div>
+      <p class="small" id="connState">接続を準備しています…</p>
+    </div>
+    <div id="boardWrap"><div id="board"></div></div>
+  </section>
+
+  <section id="guestView" class="card hidden">
+    <h2 id="guestTitle" style="text-align:center;margin-top:0">参加する</h2>
+    <div id="guestSetup">
+      <div class="row"><input id="nameInput" placeholder="名前（例：たろう）" maxlength="10"></div>
+      <p class="small" style="text-align:center">部屋コード：<b id="guestCode"></b></p>
+      <button id="connectBtn" class="sub" style="width:100%">ホストに接続する</button>
+    </div>
+    <div id="guestPlay" class="hidden">
+      <div id="guestBanner"></div>
+      <div id="guestBoard"></div>
+      <div id="guestPlayers"></div>
+      <div id="guestMyPanel"></div>
+      <details>
+        <summary>📜 事件の記録</summary>
+        <div class="log" id="guestLog" style="max-height:220px"></div>
+      </details>
+      <div id="guestRules"></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+  /* ============ LOGIC START (DOMに触らない純粋ロジック。シミュレーションで検証) ============ */
+  var SUSPECTS = [
+    { letter: "A", name: "帽子の男" },
+    { letter: "B", name: "傘の女" },
+    { letter: "C", name: "杖の老人" }
+  ];
+  var TOTAL_CASES = 4;
+  /* 手番の位置ごとに見るペア: 1人目 A・B / 2人目 B・C / 3人目 C・A / 4人目 A・B */
+  var PAIRS = [[0, 1], [1, 2], [2, 0], [0, 1]];
+  var PLAYER_COLORS = ["#e4572e", "#2e86e4", "#c9920a", "#37b24d"];
+  var CPU_NAMES = ["フクロウCPU", "コウモリCPU", "黒猫CPU", "カラスCPU"];
+  /* CPUがブラフ（最善でない容疑者を告発）する確率。手番が早いほど高い */
+  var BLUFF_RATE = [0.20, 0.12, 0.06, 0.03];
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function culpritOf(values) {
+    var order = [0, 1, 2].sort(function (a, b) { return values[a] - values[b]; });
+    return order[1];
+  }
+  /* chips: [{player, suspect}] 置いた順。各チップの得点を返す */
+  function scoreChips(values, chips) {
+    var culprit = culpritOf(values);
+    var pile = [0, 0, 0];
+    return chips.map(function (chip) {
+      var pos = ++pile[chip.suspect]; // その容疑者への何枚目か
+      if (chip.suspect === culprit) return pos === 1 ? 2 : 1;
+      return -pos;
+    });
+  }
+
+  /* 影の長さの全割り当て（1〜9から重複なしで3つ、順序つき）504通り */
+  var ALL_ASSIGNMENTS = [];
+  (function () {
+    for (var a = 1; a <= 9; a++) for (var b = 1; b <= 9; b++) for (var c = 1; c <= 9; c++) {
+      if (a !== b && b !== c && a !== c) ALL_ASSIGNMENTS.push([a, b, c]);
+    }
+  })();
+
+  /* 見たペアだけから計算した、各容疑者が犯人である確率（事前の告発は無視） */
+  function pairPosterior(pair, seenValues) {
+    var counts = [0, 0, 0], n = 0;
+    ALL_ASSIGNMENTS.forEach(function (v) {
+      if (v[pair[0]] === seenValues[0] && v[pair[1]] === seenValues[1]) {
+        counts[culpritOf(v)]++;
+        n++;
+      }
+    });
+    return counts.map(function (c) { return n ? c / n : 0; });
+  }
+  function expectedScores(probs, pile) {
+    return probs.map(function (p, s) {
+      return p * (pile[s] === 0 ? 2 : 1) - (1 - p) * (pile[s] + 1);
+    });
+  }
+  function bestByEv(probs, pile) {
+    var ev = expectedScores(probs, pile);
+    var best = 0;
+    for (var s = 1; s < 3; s++) if (ev[s] > ev[best]) best = s;
+    return best;
+  }
+  /*
+   * CPUの告発決定。自分の見たペアと公開された告発だけを使う（カンニングなし）。
+   * 見たペアと矛盾しない504通りの割り当てを列挙し、前の告発者が
+   * 「合理的に告発した（ただし一定確率でブラフ）」という前提で重み付けして
+   * 犯人確率を求め、期待得点が最大の容疑者を選ぶ。一定確率でブラフする。
+   * prevChips: [{suspect}] 自分より前に置かれたチップ（順序つき）
+   */
+  function cpuChoose(pos, seenValues, prevChips, rand) {
+    rand = rand || Math.random;
+    var pair = PAIRS[pos];
+    var pile = [0, 0, 0];
+    prevChips.forEach(function (c) { pile[c.suspect]++; });
+
+    var weights = [0, 0, 0], totalW = 0;
+    ALL_ASSIGNMENTS.forEach(function (v) {
+      if (v[pair[0]] !== seenValues[0] || v[pair[1]] !== seenValues[1]) return;
+      var w = 1;
+      var pileBefore = [0, 0, 0];
+      for (var j = 0; j < prevChips.length; j++) {
+        var acc = prevChips[j].suspect;
+        var jPair = PAIRS[j];
+        var jProbs = pairPosterior(jPair, [v[jPair[0]], v[jPair[1]]]);
+        var jBest = bestByEv(jProbs, pileBefore);
+        if (acc === jBest) {
+          w *= (1 - BLUFF_RATE[j]) + BLUFF_RATE[j] * 0.1;
+        } else if (jProbs[acc] > 0) {
+          w *= BLUFF_RATE[j] * 0.9;
+        } else {
+          w *= 0.01; // ありえない告発（人間のミス等）でも完全には切り捨てない
+        }
+        pileBefore[acc]++;
+      }
+      weights[culpritOf(v)] += w;
+      totalW += w;
+    });
+    var probs = weights.map(function (x) { return totalW ? x / totalW : 1 / 3; });
+    var ev = expectedScores(probs, pile);
+    var ranked = [0, 1, 2].sort(function (a, b) { return ev[b] - ev[a]; });
+    var best = ranked[0];
+
+    if (rand() < BLUFF_RATE[pos]) {
+      // ブラフ: 犯人の可能性が残っている次点の容疑者を告発する
+      for (var i = 1; i < 3; i++) {
+        if (probs[ranked[i]] >= 0.08) return ranked[i];
+      }
+    }
+    return best;
+  }
+
+  var G = null;
+  var gameSeq = 0;
+  function newGame(defs) {
+    var players = defs.slice(0, 4);
+    var cpu = 0;
+    while (players.length < 4) players.push({ name: CPU_NAMES[cpu++], isCPU: true });
+    G = {
+      id: ++gameSeq,
+      phase: "accuse", // accuse -> reveal -> (next case | finished)
+      players: players.map(function (d, i) {
+        return {
+          name: d.name, color: PLAYER_COLORS[i], isCPU: !!d.isCPU, isHost: !!d.isHost,
+          connected: !d.isCPU, score: 0
+        };
+      }),
+      caseNum: 1,
+      firstStart: Math.floor(Math.random() * 4),
+      startIdx: 0,
+      turnPos: 0,
+      values: null,
+      chips: [],        // [{player, suspect}] 置いた順
+      caseScores: null, // プレイヤーごとのこの事件の得点
+      log: []
+    };
+    startCase(1);
+    G.log.push("月夜の路地で事件発生。現場の影は、容疑者3人の中で真ん中の長さでした。");
+    return G;
+  }
+  function startCase(caseNum) {
+    G.caseNum = caseNum;
+    G.startIdx = (G.firstStart + caseNum - 1) % 4;
+    G.turnPos = 0;
+    G.values = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
+    G.chips = [];
+    G.caseScores = null;
+    G.phase = "accuse";
+    G.log.push("第" + caseNum + "の事件。" + G.players[G.startIdx].name + "さんから告発開始です。");
+  }
+  function playerAtPos(pos) { return (G.startIdx + pos) % 4; }
+  function posOfPlayer(idx) { return (idx - G.startIdx + 4) % 4; }
+  function currentPlayer() { return G.phase === "accuse" ? playerAtPos(G.turnPos) : -1; }
+  function seenPairOf(idx) { return PAIRS[posOfPlayer(idx)]; }
+  function seenValuesOf(idx) {
+    var pair = seenPairOf(idx);
+    return [G.values[pair[0]], G.values[pair[1]]];
+  }
+  function applyAccuse(idx, suspect) {
+    if (!G || G.phase !== "accuse") return false;
+    if (typeof suspect !== "number" || suspect < 0 || suspect > 2) return false;
+    if (currentPlayer() !== idx) return false;
+    G.chips.push({ player: idx, suspect: suspect });
+    var pilePos = G.chips.filter(function (c) { return c.suspect === suspect; }).length;
+    G.log.push(G.players[idx].name + "さんが" + SUSPECTS[suspect].letter + "「" +
+      SUSPECTS[suspect].name + "」を告発しました（" + pilePos + "枚目）。");
+    G.turnPos++;
+    if (G.turnPos >= 4) revealCase();
+    return true;
+  }
+  function revealCase() {
+    var deltas = scoreChips(G.values, G.chips);
+    G.caseScores = [0, 0, 0, 0];
+    G.chips.forEach(function (chip, i) {
+      G.caseScores[chip.player] = deltas[i];
+      G.players[chip.player].score += deltas[i];
+    });
+    G.phase = "reveal";
+    var culprit = culpritOf(G.values);
+    G.log.push("影の長さは A=" + G.values[0] + "、B=" + G.values[1] + "、C=" + G.values[2] +
+      "。真ん中は" + SUSPECTS[culprit].letter + "「" + SUSPECTS[culprit].name + "」が犯人でした。");
+  }
+  /* ホストが次の事件へ進める（最終事件のあとは最終結果へ） */
+  function applyNext() {
+    if (!G || G.phase !== "reveal") return false;
+    if (G.caseNum >= TOTAL_CASES) {
+      G.phase = "finished";
+      G.log.push("全" + TOTAL_CASES + "事件が終わりました。最終結果です。");
+    } else {
+      startCase(G.caseNum + 1);
+    }
+    return true;
+  }
+  function ranking() {
+    var order = G.players.map(function (p, i) { return i; })
+      .sort(function (a, b) { return G.players[b].score - G.players[a].score; });
+    var best = G.players[order[0]].score;
+    return {
+      order: order,
+      winners: order.filter(function (i) { return G.players[i].score === best; })
+    };
+  }
+  function cpuAccuseCurrent() {
+    var idx = currentPlayer();
+    if (idx < 0) return false;
+    var pos = G.turnPos;
+    var suspect = cpuChoose(pos, seenValuesOf(idx), G.chips);
+    return applyAccuse(idx, suspect);
+  }
+  /* ============ LOGIC END ============ */
+
+  var CANONICAL_URL = "https://hey254584under-ground.github.io/multi_games/shadow.html";
+  var PEER_PREFIX = "shadow-moon-v1-";
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>\"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+  function makeCode() {
+    var s = "";
+    for (var i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return s;
+  }
+  function baseUrl() {
+    try {
+      if (window.self !== window.top) return CANONICAL_URL;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return CANONICAL_URL;
+      if (/\.invalid$/.test(location.hostname)) return CANONICAL_URL;
+    } catch (e) { return CANONICAL_URL; }
+    return location.origin + location.pathname;
+  }
+  function rulesHtml() {
+    return '<details><summary>📖 遊び方（紙版のルールも）</summary><div class="rules">' +
+      "<p>月夜の路地で事件が起きました。現場に残った影の長さは、容疑者3人（A 帽子の男／B 傘の女／C 杖の老人）の中で<b>真ん中の長さ</b>です。各容疑者の影の長さは1〜9のどれかで、重複しません。</p>" +
+      "<ul>" +
+      "<li>各自、順番に指定された2人だけ影の長さを確認して、犯人だと思う1人に告発チップを置きます。見るペアは1人目 A・B、2人目 B・C、3人目 C・A、4人目 A・B。最初の人は事件ごとに回ります</li>" +
+      "<li>見た2つの間隔から推理しましょう。例えば「1と9」なら見ていない人が確実に真ん中、「2と3」なら大きい方の3が濃厚です</li>" +
+      "<li>後手は先手の告発を見てから判断できます。ただし先手が嘘の告発（ブラフ）で釣っているかもしれません</li>" +
+      "<li>全員が告発したら影の長さを公開。得点は、その容疑者に<b>最初に置いて正解なら＋2点</b>、後から乗って正解なら＋1点。間違いは積んだ順に<b>−1・−2・−3・−4点</b>です</li>" +
+      "<li>4事件の合計点が高い人の勝ち。同点は同順位です</li>" +
+      "</ul>" +
+      "<p><b>紙版でも遊べます。</b>必要なのは影の長さカード1〜9・告発チップ（人数分×色分け）・得点シートだけ。ゲームマスターは不要です。カードをよく混ぜて3枚を容疑者A・B・Cの前に伏せて置き、各自が指定された2枚だけこっそり見て告発チップを置きます。全員が置いたら3枚を表にして、真ん中の長さの人が犯人です。得点の付け方はデジタル版と同じです。2〜4人で遊べ、人数が少ないときは見るペアの順番（A・B → B・C → C・A）をそのまま使います。</p>" +
+      "</div></details>";
+  }
+
+  var mode = null; // "host" | "guest"
+  var solo = false;
+  var hostPeer = null, guestConn = null;
+  var lobbyGuests = [];       // {name, conn}
+  var playerConns = {};       // playerIdx -> conn
+  var spectatorConns = [];
+  var myIdx = -1;
+  var guestState = null;
+  var cpuTimer = null;
+  var params = new URLSearchParams(location.search);
+  var myName = (params.get("name") || "").trim();
+  try { if (!myName) myName = localStorage.getItem("shadow-name") || ""; } catch (e) {}
+
+  /* クライアント側の選択（端末ごと） */
+  var selSuspect = null;
+  var secretShown = false;
+  var seenCaseKey = null;
+  function syncCase(S) {
+    var key = S.gameId + ":" + S.caseNum;
+    if (seenCaseKey !== key) {
+      seenCaseKey = key;
+      selSuspect = null;
+    }
+  }
+
+  function publicState(forIdx) {
+    var revealed = G.phase === "reveal" || G.phase === "finished";
+    var me = null;
+    if (forIdx >= 0 && G.players[forIdx]) {
+      me = {
+        idx: forIdx,
+        pos: posOfPlayer(forIdx),
+        seenPair: seenPairOf(forIdx).slice(),
+        seenValues: seenValuesOf(forIdx)
+      };
+    }
+    return {
+      gameId: G.id,
+      phase: G.phase,
+      caseNum: G.caseNum,
+      totalCases: TOTAL_CASES,
+      startIdx: G.startIdx,
+      turnPos: G.turnPos,
+      currentIdx: currentPlayer(),
+      order: [0, 1, 2, 3].map(playerAtPos),
+      pairs: PAIRS.map(function (p) { return p.slice(); }),
+      players: G.players.map(function (p) {
+        return { name: p.name, color: p.color, isCPU: p.isCPU, connected: p.connected, score: p.score };
+      }),
+      chips: G.chips.map(function (c) { return { player: c.player, suspect: c.suspect }; }),
+      values: revealed ? G.values.slice() : null,
+      culprit: revealed ? culpritOf(G.values) : -1,
+      caseScores: revealed && G.caseScores ? G.caseScores.slice() : null,
+      ranking: G.phase === "finished" ? ranking() : null,
+      log: G.log.slice(-16),
+      me: me
+    };
+  }
+
+  var SILHOUETTES = [
+    // 帽子の男
+    '<svg viewBox="0 0 100 120" aria-hidden="true"><g fill="#0d1229">' +
+    '<rect x="28" y="18" width="44" height="10" rx="3"/><rect x="38" y="2" width="24" height="18" rx="3"/>' +
+    '<circle cx="50" cy="38" r="11"/><path d="M34 118 L38 56 Q50 48 62 56 L66 118 Z"/></g></svg>',
+    // 傘の女
+    '<svg viewBox="0 0 100 120" aria-hidden="true"><g fill="#0d1229">' +
+    '<path d="M8 44 Q50 -6 92 44 Q76 34 64 44 Q50 34 36 44 Q24 34 8 44 Z"/>' +
+    '<rect x="48" y="40" width="4" height="34" rx="2"/><circle cx="50" cy="58" r="9"/>' +
+    '<path d="M50 66 L32 118 L68 118 Z"/></g></svg>',
+    // 杖の老人
+    '<svg viewBox="0 0 100 120" aria-hidden="true"><g fill="#0d1229">' +
+    '<circle cx="42" cy="30" r="11"/><path d="M30 118 L36 52 Q44 40 58 46 L64 118 L52 118 L48 78 L44 118 Z"/>' +
+    '<rect x="66" y="52" width="5" height="66" rx="2" transform="rotate(6 68 85)"/>' +
+    '<path d="M58 46 Q70 44 70 54 L64 54 Q64 50 58 50 Z"/></g></svg>'
+  ];
+
+  function boardHtml(S) {
+    var dots = "";
+    for (var i = 1; i <= S.totalCases; i++) {
+      dots += '<i class="' + (i < S.caseNum || S.phase === "finished" ? "done" : i === S.caseNum ? "now" : "") + '"></i>';
+    }
+    var html = '<div class="casebar"><span>🌙</span><span class="case">第' + S.caseNum + " / " +
+      S.totalCases + ' 事件</span><span class="casedots">' + dots + "</span></div>";
+    html += '<div class="suspects">';
+    SUSPECTS.forEach(function (susp, si) {
+      var isCulprit = S.culprit === si;
+      html += '<div class="suspect' + (isCulprit ? " culprit" : "") + '">' +
+        '<span class="sletter">' + susp.letter + "</span>" +
+        '<div class="sname">' + susp.name + "</div>" + SILHOUETTES[si];
+      if (S.values) {
+        html += '<div class="shadowbar"><i style="width:' + Math.round(S.values[si] / 9 * 100) + '%"></i></div>' +
+          '<div class="shadowlen">影の長さ ' + S.values[si] + "</div>" +
+          (isCulprit ? '<span class="culprit-badge">犯人</span>' : "");
+      } else {
+        html += '<div class="shadowbar"><i style="width:100%;opacity:.35"></i></div>' +
+          '<div class="shadowlen">影の長さ ？</div>';
+      }
+      // 目のマーク: 誰がこの容疑者を見た（見る）か
+      var eyes = "";
+      S.order.forEach(function (playerIdx, pos) {
+        if (S.pairs[pos].indexOf(si) < 0) return;
+        var p = S.players[playerIdx];
+        eyes += '<span class="eyemark' + (S.phase === "accuse" && S.turnPos === pos ? " now" : "") +
+          '" style="background:' + p.color + '" title="' + esc(p.name) + '">👁' +
+          esc(p.name.slice(0, 1)) + "</span>";
+      });
+      html += '<div class="eyemarks">' + eyes + "</div>";
+      // 告発チップの山（置いた順）
+      var pilePos = 0;
+      var chipsHtml = "", deltasHtml = "";
+      S.chips.forEach(function (chip) {
+        if (chip.suspect !== si) return;
+        pilePos++;
+        var p = S.players[chip.player];
+        chipsHtml += '<span class="chip" style="background:' + p.color + '" title="' + esc(p.name) + '">' +
+          esc(p.name.slice(0, 1)) + '<span class="pos">' + pilePos + "</span></span>";
+        if (S.caseScores) {
+          var d = S.caseScores[chip.player];
+          deltasHtml += '<span style="color:' + (d >= 0 ? "#9fe8a9" : "#ffb3b3") + '">' +
+            esc(p.name.slice(0, 3)) + (d >= 0 ? " +" : " ") + d + "</span> ";
+        }
+      });
+      html += '<div class="chips">' + chipsHtml + "</div>";
+      if (S.caseScores) html += '<div class="chip-delta">' + deltasHtml + "</div>";
+      html += "</div>";
+    });
+    html += "</div>";
+    if (S.phase === "accuse") {
+      var cur = S.players[S.currentIdx];
+      var pair = S.pairs[S.turnPos];
+      html += '<div class="board-note">' + esc(cur.name) + "さんの番：" +
+        SUSPECTS[pair[0]].letter + "と" + SUSPECTS[pair[1]].letter + "の影を見て告発します</div>";
+    } else if (S.values) {
+      html += '<div class="board-note">真ん中の長さは' + SUSPECTS[S.culprit].letter + "「" +
+        SUSPECTS[S.culprit].name + "」。" + SUSPECTS[S.culprit].letter + "が犯人でした。</div>";
+    }
+    return html;
+  }
+
+  function bannerHtml(S) {
+    if (S.phase === "finished") return '<div class="banner final">🏆 最終結果</div>';
+    if (S.phase === "reveal") {
+      return '<div class="banner">第' + S.caseNum + "の事件、解決。" +
+        (S.caseNum >= S.totalCases ? "ホストが最終結果へ進めます。" : "ホストが次の事件へ進めます。") + "</div>";
+    }
+    var cur = S.players[S.currentIdx];
+    var mine = S.me && S.currentIdx === S.me.idx;
+    return '<div class="banner' + (mine ? " mine" : "") + '">第' + S.caseNum + "の事件：" +
+      esc(cur.name) + "さんの告発" + (cur.isCPU ? "（CPU）" : "") +
+      (mine ? "。あなたの番です！" : "") + "</div>";
+  }
+  function playersHtml(S, isHostScreen) {
+    return S.order.map(function (pi, pos) {
+      var p = S.players[pi];
+      var meta = [];
+      meta.push((pos + 1) + "番目・" + SUSPECTS[S.pairs[pos][0]].letter + "と" +
+        SUSPECTS[S.pairs[pos][1]].letter + "を見る");
+      if (p.isCPU) meta.push("CPU");
+      else if (!p.connected) meta.push("切断中");
+      if (S.chips.some(function (c) { return c.player === pi; })) meta.push("告発済み");
+      var btn = "";
+      if (isHostScreen && mode === "host" && S.phase !== "finished" && !p.isCPU && !p.connected) {
+        btn = '<button type="button" class="ghost" data-act="toCpu" data-player="' + pi + '">CPUに任せる</button>';
+      }
+      return '<div class="prow' + (S.phase === "accuse" && S.currentIdx === pi ? " turn" : "") + '">' +
+        '<span class="dot" style="background:' + p.color + '"></span>' +
+        '<span class="pname">' + esc(p.name) + (S.me && S.me.idx === pi ? "（あなた）" : "") + "</span>" +
+        '<span class="meta">' + meta.join("・") + "</span>" +
+        '<span class="score">' + p.score + "点</span>" + btn + "</div>";
+    }).join("");
+  }
+  function seenBoxHtml(S, isHostScreen) {
+    var me = S.me;
+    var hideSecret = isHostScreen && !solo && !secretShown;
+    var html = '<div class="seen-box"><div class="row" style="justify-content:space-between">' +
+      "<b>🔒 あなたが見た影（" + SUSPECTS[me.seenPair[0]].letter + "と" +
+      SUSPECTS[me.seenPair[1]].letter + "）</b>" +
+      (isHostScreen && !solo
+        ? '<button type="button" class="ghost" data-act="toggleSecret">' +
+          (secretShown ? "隠す" : "表示する") + "</button>"
+        : "") +
+      "</div>";
+    if (hideSecret) {
+      html += '<p class="small">共有画面のため伏せています。「表示する」を押したときだけ見えます。見終わったら隠してください。</p>';
+    } else {
+      html += '<div class="seen-vals">' + me.seenPair.map(function (si, i) {
+        return '<span class="seen-val">' + SUSPECTS[si].letter + " " + SUSPECTS[si].name +
+          "：" + me.seenValues[i] + "</span>";
+      }).join("") + "</div>";
+    }
+    return html + "</div>";
+  }
+  function myPanelHtml(S, isHostScreen) {
+    var me = S.me;
+    if (!me) {
+      return '<div class="banner">観戦中です。盤面で推理を楽しんでください。</div>';
+    }
+    var html = "";
+    if (S.phase === "finished" && S.ranking) {
+      var winnerNames = S.ranking.winners.map(function (i) { return S.players[i].name; }).join("、");
+      html += '<table class="result-table"><tr><th>プレイヤー</th><th>合計点</th></tr>';
+      S.ranking.order.forEach(function (pi) {
+        html += "<tr><td>" + (S.ranking.winners.indexOf(pi) >= 0 ? "🏆 " : "") +
+          esc(S.players[pi].name) + "</td><td>" + S.players[pi].score + "点</td></tr>";
+      });
+      html += "</table>";
+      html += '<div class="banner mine">優勝：' + esc(winnerNames) + "さん" +
+        (S.ranking.winners.length > 1 ? "（同点優勝）" : "") + "</div>";
+      return html;
+    }
+    if (S.phase === "reveal") {
+      html += '<div class="banner">この事件の得点：' + S.order.map(function (pi) {
+        var d = S.caseScores[pi];
+        return esc(S.players[pi].name) + (d >= 0 ? " +" : " ") + d;
+      }).join("　") + "</div>";
+    }
+    if (S.phase === "accuse") html += seenBoxHtml(S, isHostScreen);
+    if (S.phase === "accuse") {
+      var myTurn = S.currentIdx === me.idx;
+      var already = S.chips.some(function (c) { return c.player === me.idx; });
+      if (myTurn) {
+        var pile = [0, 0, 0];
+        S.chips.forEach(function (c) { pile[c.suspect]++; });
+        html += '<div class="accuse-grid">' + SUSPECTS.map(function (susp, si) {
+          var risk = pile[si] === 0
+            ? "正解+2／外れ-1"
+            : "正解+1／外れ-" + (pile[si] + 1);
+          return '<button type="button" class="accuse-btn' + (selSuspect === si ? " on" : "") +
+            '" data-act="selSuspect" data-suspect="' + si + '">' + susp.letter + " " + susp.name +
+            '<span class="risk">' + risk + "</span></button>";
+        }).join("") + "</div>";
+        html += '<div class="row"><button type="button" data-act="accuse" ' +
+          (selSuspect === null ? "disabled" : "") + ">この人を告発する</button></div>";
+      } else if (!already) {
+        html += '<p class="small" style="text-align:center">あなたの番は' + (me.pos + 1) +
+          "番目です。先手の告発をよく見ておきましょう（ブラフかもしれません）。</p>";
+      } else {
+        html += '<p class="small" style="text-align:center">告発しました。全員の告発を待っています…</p>';
+      }
+    }
+    return html;
+  }
+  function hostControlsHtml(S) {
+    if (mode !== "host") return "";
+    if (S.phase === "reveal") {
+      return '<div class="row" style="margin-top:10px"><button type="button" data-act="next">' +
+        (S.caseNum >= S.totalCases ? "最終結果を見る" : "次の事件へ") + "</button></div>";
+    }
+    if (S.phase === "finished") {
+      return '<div class="row" style="margin-top:10px"><button type="button" data-act="rematch">もう一度遊ぶ</button></div>';
+    }
+    return "";
+  }
+  function logHtml(S) {
+    return S.log.slice().reverse().map(function (line) {
+      return "<div>" + esc(line) + "</div>";
+    }).join("");
+  }
+  function renderSide(prefix, S, isHostScreen) {
+    syncCase(S);
+    document.body.classList.add("playing");
+    document.body.classList.toggle("finished", S.phase === "finished");
+    $(prefix + "Banner").innerHTML = bannerHtml(S);
+    $(prefix + "Players").innerHTML = playersHtml(S, isHostScreen);
+    $(prefix + "MyPanel").innerHTML = myPanelHtml(S, isHostScreen);
+    $(prefix + "Log").innerHTML = logHtml(S);
+  }
+  function renderHost() {
+    if (!G) return;
+    var S = publicState(myIdx);
+    $("board").innerHTML = boardHtml(S);
+    renderSide("host", S, true);
+    $("hostControls").innerHTML = hostControlsHtml(S);
+  }
+  function renderGuest() {
+    if (!guestState) return;
+    $("guestBoard").innerHTML = '<div id="boardWrap" style="padding:10px">' + boardHtml(guestState) + "</div>";
+    renderSide("guest", guestState, false);
+  }
+  function broadcast() {
+    if (!G) return;
+    Object.keys(playerConns).forEach(function (idx) {
+      var conn = playerConns[idx];
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(Number(idx)) }); } catch (e) {}
+      }
+    });
+    spectatorConns.forEach(function (conn) {
+      if (conn && conn.open) {
+        try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+      }
+    });
+  }
+  function afterAction() {
+    broadcast();
+    renderHost();
+    scheduleCpu();
+  }
+  function scheduleCpu() {
+    clearTimeout(cpuTimer);
+    if (!G || G.phase !== "accuse") return;
+    var idx = currentPlayer();
+    if (idx >= 0 && G.players[idx].isCPU) {
+      cpuTimer = setTimeout(function () {
+        if (cpuAccuseCurrent()) afterAction();
+      }, 1400);
+    }
+  }
+  function doAccuse(suspect) {
+    if (mode === "host") {
+      if (myIdx < 0) { toast("ホストは表示専用です"); return; }
+      if (applyAccuse(myIdx, suspect)) { selSuspect = null; afterAction(); }
+      else toast("その操作はできません");
+    } else if (guestConn && guestConn.open) {
+      guestConn.send({ type: "action", action: { type: "accuse", suspect: suspect } });
+      selSuspect = null;
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest ? ev.target.closest("[data-act]") : null;
+    if (!t || t.disabled) return;
+    var act = t.getAttribute("data-act");
+    function rerender() { if (mode === "host") renderHost(); else renderGuest(); }
+    if (act === "selSuspect") {
+      selSuspect = Number(t.getAttribute("data-suspect"));
+      rerender();
+    } else if (act === "accuse") {
+      if (selSuspect !== null) doAccuse(selSuspect);
+    } else if (act === "toggleSecret") {
+      secretShown = !secretShown;
+      renderHost();
+    } else if (act === "next") {
+      if (mode === "host" && applyNext()) afterAction();
+    } else if (act === "toCpu") {
+      if (mode !== "host" || !G) return;
+      var pi = Number(t.getAttribute("data-player"));
+      var p = G.players[pi];
+      if (p && !p.isCPU && !p.connected) {
+        p.isCPU = true;
+        p.name = p.name + "（CPU代行）";
+        G.log.push(p.name + "に切り替えました。");
+        afterAction();
+      }
+    } else if (act === "rematch") {
+      if (mode !== "host" || !G) return;
+      var defs = G.players.map(function (p) {
+        return { name: p.name.replace(/（CPU代行）$/, ""), isCPU: p.isCPU, isHost: p.isHost };
+      });
+      var connected = G.players.map(function (p) { return p.connected; });
+      newGame(defs);
+      G.players.forEach(function (p, i) { p.connected = p.isCPU ? true : connected[i]; });
+      secretShown = !!solo;
+      afterAction();
+      toast("新しい月夜が始まりました");
+    }
+  });
+
+  /* ---------- ホスト ---------- */
+  function show(id) {
+    ["lobbyView", "hostView", "guestView"].forEach(function (v) {
+      $(v).classList.toggle("hidden", v !== id);
+    });
+  }
+  function renderLobbyGuests() {
+    var names = [];
+    if ($("hostPlay").checked) names.push((myName || "ホスト") + "（ホスト）");
+    lobbyGuests.forEach(function (g) { names.push(g.name); });
+    $("playerCount").textContent = "（" + names.length + "人）";
+    $("playerList").innerHTML = names.length
+      ? names.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("")
+      : "<li>まだ参加者がいません</li>";
+  }
+  function startHost(isSolo) {
+    mode = "host";
+    solo = !!isSolo;
+    show("hostView");
+    myName = ($("soloName").value || myName || "ホスト").trim().slice(0, 10) || "ホスト";
+    try { localStorage.setItem("shadow-name", myName); } catch (e) {}
+    if (solo) {
+      $("inviteBox").classList.add("hidden");
+      $("hostSetup").classList.add("hidden");
+      $("hostGame").classList.remove("hidden");
+      myIdx = 0;
+      secretShown = true;
+      var defs = [{ name: myName, isHost: true }];
+      CPU_NAMES.slice(0, 3).forEach(function (n) { defs.push({ name: n, isCPU: true }); });
+      newGame(defs);
+      $("connState").textContent = "CPU対戦中です";
+      afterAction();
+      return;
+    }
+    var code = makeCode();
+    $("roomCodeText").textContent = code;
+    var url = baseUrl() + "?r=" + code;
+    $("qrBox").innerHTML = "";
+    if (typeof window.QRCode !== "undefined") {
+      new window.QRCode($("qrBox"), { text: url, width: 200, height: 200, correctLevel: window.QRCode.CorrectLevel.M });
+    } else {
+      $("qrBox").textContent = url;
+    }
+    $("copyBtn").onclick = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("参加リンクをコピーしました"); });
+      else toast(url);
+    };
+    renderLobbyGuests();
+    if (typeof window.Peer === "undefined") {
+      $("connState").textContent = "PeerJSを読み込めませんでした";
+      return;
+    }
+    hostPeer = new Peer(PEER_PREFIX + code);
+    hostPeer.on("open", function () {
+      $("connState").textContent = "参加を受け付けています。ホストのタブは開いたままにしてください。";
+    });
+    hostPeer.on("connection", function (conn) { setupGuestConn(conn); });
+    hostPeer.on("error", function (err) {
+      if (err && err.type === "unavailable-id") { toast("部屋コードが重なったため作り直します"); startHost(false); }
+    });
+    hostPeer.on("disconnected", function () { try { hostPeer.reconnect(); } catch (e) {} });
+  }
+  function setupGuestConn(conn) {
+    conn.on("data", function (msg) {
+      if (!msg) return;
+      if (msg.type === "hello") {
+        var name = String(msg.name || "ゲスト").trim().slice(0, 10) || "ゲスト";
+        if (G && G.phase !== "finished") {
+          var seat = -1;
+          G.players.forEach(function (p, i) {
+            if (!p.isCPU && !p.isHost && p.name === name && !p.connected) seat = i;
+          });
+          if (seat >= 0) {
+            playerConns[seat] = conn;
+            G.players[seat].connected = true;
+            conn.__playerIdx = seat;
+            G.log.push(name + "さんが再接続しました");
+            broadcast();
+            renderHost();
+          } else {
+            if (spectatorConns.indexOf(conn) < 0) spectatorConns.push(conn);
+            conn.__playerIdx = -1;
+            try { conn.send({ type: "state", state: publicState(-1) }); } catch (e) {}
+          }
+          return;
+        }
+        if (!lobbyGuests.some(function (g) { return g.conn === conn; })) {
+          lobbyGuests.push({ name: name, conn: conn });
+          toast(name + "さんが参加しました");
+          renderLobbyGuests();
+        }
+        try {
+          conn.send({ type: "lobby", players: lobbyGuests.map(function (g) { return g.name; }) });
+        } catch (e) {}
+      } else if (msg.type === "action") {
+        var idx = conn.__playerIdx;
+        if (typeof idx !== "number" || idx < 0) return;
+        var a = msg.action || {};
+        if (a.type === "accuse" && applyAccuse(idx, a.suspect)) afterAction();
+      }
+    });
+    conn.on("close", function () { guestLeft(conn); });
+    conn.on("error", function () { guestLeft(conn); });
+  }
+  function guestLeft(conn) {
+    lobbyGuests = lobbyGuests.filter(function (g) { return g.conn !== conn; });
+    spectatorConns = spectatorConns.filter(function (c) { return c !== conn; });
+    var idx = conn.__playerIdx;
+    if (G && typeof idx === "number" && idx >= 0 && playerConns[idx] === conn) {
+      delete playerConns[idx];
+      G.players[idx].connected = false;
+      G.log.push(G.players[idx].name + "さんの接続が切れました（同じ名前で再参加すると復帰できます）");
+      broadcast();
+      renderHost();
+    }
+    renderLobbyGuests();
+  }
+  function startGameFromLobby() {
+    var defs = [];
+    if ($("hostPlay").checked) defs.push({ name: myName || "ホスト", isHost: true });
+    lobbyGuests.slice(0, 4 - defs.length).forEach(function (g) { defs.push({ name: g.name }); });
+    var cpu = 0;
+    while (defs.length < 4) defs.push({ name: CPU_NAMES[cpu++], isCPU: true });
+    myIdx = $("hostPlay").checked ? 0 : -1;
+    playerConns = {};
+    spectatorConns = [];
+    var offset = myIdx === 0 ? 1 : 0;
+    lobbyGuests.forEach(function (g, i) {
+      var seat = offset + i;
+      if (seat < defs.length && !defs[seat].isCPU) {
+        playerConns[seat] = g.conn;
+        g.conn.__playerIdx = seat;
+      } else {
+        spectatorConns.push(g.conn);
+        g.conn.__playerIdx = -1;
+      }
+    });
+    $("inviteBox").classList.add("hidden");
+    $("hostSetup").classList.add("hidden");
+    $("hostGame").classList.remove("hidden");
+    secretShown = false;
+    newGame(defs);
+    afterAction();
+  }
+
+  /* ---------- ゲスト ---------- */
+  var guest = { code: "", peer: null, helloTimer: null };
+  function openGuest(code) {
+    mode = "guest";
+    guest.code = code;
+    show("guestView");
+    $("guestCode").textContent = code;
+    if (myName) $("nameInput").value = myName;
+    $("connectBtn").onclick = connectGuest;
+  }
+  function connectGuest() {
+    myName = ($("nameInput").value || "ゲスト").trim().slice(0, 10) || "ゲスト";
+    try { localStorage.setItem("shadow-name", myName); } catch (e) {}
+    if (typeof window.Peer === "undefined") { toast("PeerJSを読み込めませんでした"); return; }
+    $("connectBtn").disabled = true;
+    $("connectBtn").textContent = "接続しています…";
+    if (guest.peer) { try { guest.peer.destroy(); } catch (e) {} }
+    guest.peer = new Peer();
+    guest.peer.on("open", function () {
+      guestConn = guest.peer.connect(PEER_PREFIX + guest.code, { serialization: "json" });
+      guestConn.on("open", function () {
+        var sendHello = function () {
+          if (guestConn && guestConn.open) {
+            try { guestConn.send({ type: "hello", name: myName }); } catch (e) {}
+          }
+        };
+        sendHello();
+        clearInterval(guest.helloTimer);
+        guest.helloTimer = setInterval(sendHello, 2000);
+      });
+      guestConn.on("data", function (msg) {
+        if (!msg) return;
+        clearInterval(guest.helloTimer);
+        $("guestSetup").classList.add("hidden");
+        $("guestPlay").classList.remove("hidden");
+        if (msg.type === "lobby") {
+          $("guestBanner").innerHTML = '<div class="banner">参加しました。ホストのスタートを待っています…</div>';
+          $("guestPlayers").innerHTML = msg.players.map(function (n) {
+            return '<div class="prow">' + esc(n) + "</div>";
+          }).join("");
+          $("guestBoard").innerHTML = "";
+          $("guestMyPanel").innerHTML = "";
+        } else if (msg.type === "state") {
+          guestState = msg.state;
+          renderGuest();
+        }
+      });
+      guestConn.on("close", function () {
+        toast("ホストとの接続が切れました");
+        $("connectBtn").disabled = false;
+        $("connectBtn").textContent = "再接続する";
+        $("guestSetup").classList.remove("hidden");
+      });
+      guestConn.on("error", function () { toast("接続エラーが起きました"); });
+    });
+    guest.peer.on("error", function (err) {
+      clearInterval(guest.helloTimer);
+      if (err && err.type === "peer-unavailable") toast("ホストが見つかりません。部屋コードを確認してね");
+      else toast("接続エラー：" + (err && err.type ? err.type : err));
+      $("connectBtn").disabled = false;
+      $("connectBtn").textContent = "ホストに接続する";
+    });
+    guest.peer.on("disconnected", function () { try { guest.peer.reconnect(); } catch (e) {} });
+  }
+
+  /* ---------- 入口 ---------- */
+  $("hostRules").innerHTML = rulesHtml();
+  $("hostRules2").innerHTML = rulesHtml();
+  $("guestRules").innerHTML = rulesHtml();
+  $("hostBtn").onclick = function () { startHost(false); };
+  $("soloBtn").onclick = function () { startHost(true); };
+  $("startBtn").onclick = startGameFromLobby;
+  $("hostPlay").onchange = renderLobbyGuests;
+  $("joinBtn").onclick = function () {
+    var code = $("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { toast("部屋コードは6文字です"); return; }
+    openGuest(code);
+  };
+  $("portalFsBtn").onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(function () {});
+  };
+  if (myName) { $("soloName").value = myName; $("nameInput").value = myName; }
+  var joinRoom = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (joinRoom.length === 6) openGuest(joinRoom);
+
+  window.__shadowTest = {
+    newGame: newGame, applyAccuse: applyAccuse, applyNext: applyNext,
+    cpuAccuseCurrent: cpuAccuseCurrent, cpuChoose: cpuChoose,
+    scoreChips: scoreChips, culpritOf: culpritOf, publicState: publicState,
+    currentPlayer: currentPlayer, seenValuesOf: seenValuesOf,
+    get G() { return G; }
+  };
+})();
+</script>
+</body>
+</html>
